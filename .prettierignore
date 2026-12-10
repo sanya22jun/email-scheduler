@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+out
+coverage
+pnpm-lock.yaml
+apps/server/prisma/migrations
+plan-scheduler.md
+phase-prompts.md

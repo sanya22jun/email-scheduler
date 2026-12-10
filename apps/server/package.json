@@ -1,0 +1,29 @@
+{
+  "name": "@app/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "REST API (server.ts) and BullMQ workers (worker.ts)",
+  "scripts": {
+    "dev:server": "tsx watch src/server.ts",
+    "dev:worker": "tsx watch src/worker.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start:server": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint .",
+    "db:migrate": "node -e \"console.log('db:migrate: not implemented yet (Phase 2)')\"",
+    "reindex": "node -e \"console.log('reindex: not implemented yet (Phase 10)')\"",
+    "load:test": "node -e \"console.log('load:test: not implemented yet (Phase 17)')\""
+  },
+  "dependencies": {
+    "@app/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
