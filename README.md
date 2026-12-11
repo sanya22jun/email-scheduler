@@ -19,6 +19,7 @@ scheduled for later._
 - [Feature checklist](#feature-checklist)
 - [Assumptions and trade-offs](#assumptions-and-trade-offs)
 - [Testing](#testing)
+- [Demo walkthrough](docs/demo/README.md)
 
 ## Quick start
 
@@ -37,6 +38,9 @@ Docker.
    ```sh
    pnpm install
    ```
+
+   pnpm may warn `Ignored build scripts: msgpackr-extract`. That is an optional native
+   speed-up for BullMQ; it works without it, so you can ignore the warning.
 
 3. **Create the env files.** `.env.example` in the repo root explains every variable.
 
@@ -63,6 +67,9 @@ Docker.
    pnpm db:migrate
    ```
 
+   Prisma may suggest upgrading to a new major version. Don't: versions are pinned on purpose
+   (see [Changes from the original plan](#changes-from-the-original-plan)).
+
 5. **Run the API, worker and web app.**
 
    ```sh
@@ -78,6 +85,13 @@ Docker.
 
 The browser only talks to Next.js. Next forwards `/api/*` to Express, so the session cookie
 is first-party and no CORS is needed.
+
+In dev mode Next.js compiles each page the first time you open it, so the first visit to a
+page can take about 10 s.
+
+If port 3000 or 4000 is already in use, an earlier `pnpm dev` is still running: stop it
+first. Otherwise Next.js starts on 3001, where the Google and Slack redirect URLs don't
+point, and the API fails to start.
 
 ### Slack setup
 
