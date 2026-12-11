@@ -1,15 +1,7 @@
-import Link from 'next/link';
-import { Logo } from '@/components/layout/Logo';
-import { buttonClasses } from '@/components/ui';
+import { redirect } from 'next/navigation';
+import { HOME_PATH } from '@/lib/authRoutes';
 
-// Placeholder until the app shell lands (Phase 14), when "/" redirects to /scheduled.
+// Middleware sends visitors without a session to /login first.
 export default function Home() {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6">
-      <Logo />
-      <Link href="/dev/ui" className={buttonClasses({ variant: 'outline-pill' })}>
-        Open the UI kit
-      </Link>
-    </main>
-  );
+  redirect(HOME_PATH);
 }

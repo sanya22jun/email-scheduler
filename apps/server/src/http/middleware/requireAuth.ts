@@ -3,12 +3,20 @@ import { unauthorized } from '../../lib/errors.js';
 import { SESSION_COOKIE, type SessionService } from '../../modules/auth/session.js';
 import type { AuthUser } from '../../types/express.js';
 
-/** Verifies the `sid` cookie and attaches `req.user`; 401 otherwise. */
+/**
+ * Verifies the `sid` cookie and attaches `req.user`; 401 otherwise. A cookie that fails
+ * verification (expired, tampered, old secret) is cleared: the web middleware only checks that
+ * the cookie exists, so leaving it would bounce /login → /scheduled → /login forever.
+ */
 export function requireAuth(sessions: SessionService): RequestHandler {
-  return async (req, _res, next) => {
+  return async (req, res, next) => {
     const cookies = req.cookies as Record<string, string | undefined> | undefined;
-    const userId = await sessions.verify(cookies?.[SESSION_COOKIE]);
-    if (!userId) return next(unauthorized());
+    const token = cookies?.[SESSION_COOKIE];
+    const userId = await sessions.verify(token);
+    if (!userId) {
+      if (token !== undefined) res.clearCookie(SESSION_COOKIE, sessions.clearCookieOptions());
+      return next(unauthorized());
+    }
     req.user = { id: userId };
     next();
   };

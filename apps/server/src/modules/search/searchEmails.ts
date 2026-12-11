@@ -11,6 +11,13 @@ export const TAB_STATUSES: Record<SearchEmailsQuery['tab'], EmailStatus[]> = {
   sent: ['SENT', 'FAILED'],
 };
 
+/** Statuses a search may return: the tab's, narrowed by the optional filter. */
+export function allowedStatuses(query: Pick<SearchEmailsQuery, 'tab' | 'status'>): EmailStatus[] {
+  if (query.status === 'sent') return ['SENT'];
+  if (query.status === 'failed') return ['FAILED'];
+  return TAB_STATUSES[query.tab];
+}
+
 type SortValues = estypes.SortResults;
 
 const encodeCursor = (values: SortValues) =>
@@ -68,7 +75,12 @@ export function buildSearchRequest(
     _source: false,
     query: {
       bool: {
-        filter: [{ term: { userId } }, { terms: { status: TAB_STATUSES[query.tab] } }],
+        filter: [
+          { term: { userId } },
+          { terms: { status: allowedStatuses(query) } },
+          // Same rule as the list: deferred into a later window at least once.
+          ...(query.status === 'throttled' ? [{ range: { deferCount: { gt: 0 } } }] : []),
+        ],
         must: [
           {
             multi_match: {
@@ -93,7 +105,7 @@ export function buildSearchRequest(
 /**
  * GET /api/emails/search (plan §8). Elasticsearch picks and orders the matches; the rows
  * themselves come from Postgres so status is never stale. A hit whose row has since moved to
- * the other tab (e.g. just sent) is left out of this tab's page.
+ * the other tab (e.g. just sent), or no longer matches the filter, is left out of this page.
  */
 export async function searchEmails(
   deps: { prisma: PrismaClient; es: Client; index: string },
@@ -116,11 +128,12 @@ export async function searchEmails(
     userId,
     page.map((h) => h._id!),
   );
-  const allowed = new Set<string>(TAB_STATUSES[query.tab]);
+  const allowed = new Set<string>(allowedStatuses(query));
   const items = page
     .map((h) => rows.get(h._id!))
     .filter((r) => r !== undefined && allowed.has(r.status))
-    .map((r) => r!);
+    .map((r) => r!)
+    .filter((r) => query.status !== 'throttled' || r.throttled);
 
   const last = page.at(-1);
   return {

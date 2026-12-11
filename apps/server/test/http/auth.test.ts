@@ -135,12 +135,20 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('returns 401 for a tampered session cookie', async () => {
+  it('returns 401 and clears a tampered session cookie (no /login ↔ /scheduled loop)', async () => {
     const { app, sessions } = buildTestApp({ prisma });
     const user = await createTestUser(prisma);
     const token = await sessions.sign(user.id);
     const res = await request(app).get('/api/auth/me').set('Cookie', `sid=${token}x`);
     expect(res.status).toBe(401);
+    expect((res.headers['set-cookie'] as unknown as string[])[0]).toMatch(/^sid=;/);
+  });
+
+  it('a 401 without any cookie sets no cookie', async () => {
+    const { app } = buildTestApp({ prisma });
+    const res = await request(app).get('/api/emails/stats');
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 
   it('returns 401 and clears the cookie when the user no longer exists', async () => {

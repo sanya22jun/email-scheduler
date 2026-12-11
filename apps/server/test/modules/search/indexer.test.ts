@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { firstIndexName, indicesForAlias } from '../../../src/modules/search/esClient.js';
-import { BODY_TEXT_MAX_CHARS, type EmailDoc } from '../../../src/modules/search/mapping.js';
+import {
+  ensureIndex,
+  firstIndexName,
+  indicesForAlias,
+} from '../../../src/modules/search/esClient.js';
+import {
+  BODY_TEXT_MAX_CHARS,
+  INDEX_MAPPINGS,
+  INDEX_SETTINGS,
+  type EmailDoc,
+} from '../../../src/modules/search/mapping.js';
 import { reindex } from '../../../src/modules/search/reindex.js';
 import { createTestPrisma, createTestUser } from '../../support/db.js';
 import { createCampaignWithEmails, createTestSender } from '../../support/fixtures.js';
@@ -45,6 +54,23 @@ describe('search index management', () => {
     expect(props.status).toMatchObject({ type: 'keyword' });
   });
 
+  it('ensureIndex adds fields that were added to the mapping after the index was created', async () => {
+    // An index from before `deferCount` existed, behind its own alias (cleaned up with ours).
+    const legacy = `${alias}-legacy`;
+    const { deferCount: _dropped, ...oldProps } = INDEX_MAPPINGS.properties!;
+    await es.indices.create({
+      index: firstIndexName(legacy),
+      settings: INDEX_SETTINGS,
+      mappings: { ...INDEX_MAPPINGS, properties: oldProps },
+      aliases: { [legacy]: { is_write_index: true } },
+    });
+    await ensureIndex(es, legacy, search.logger);
+    const mapping = await es.indices.getMapping({ index: legacy });
+    expect(mapping[firstIndexName(legacy)]!.mappings.properties!.deferCount).toMatchObject({
+      type: 'integer',
+    });
+  });
+
   it('the address analyzer splits on punctuation and lower-cases', async () => {
     const { tokens } = await es.indices.analyze({
       index: alias,
@@ -66,6 +92,7 @@ describe('indexer processor', () => {
       campaignId,
       senderEmail: sender.fromEmail,
       status: 'SCHEDULED',
+      deferCount: 0,
       toAddress: 'john.doe0+tag@acme.co.uk',
       subject: 'Quarterly roadmap',
       bodyText: 'Hello world & friends',

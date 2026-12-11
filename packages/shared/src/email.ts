@@ -13,6 +13,15 @@ export type EmailFilter = z.infer<typeof emailFilterSchema>;
 
 export const EMAIL_LIST_LIMITS = { defaultLimit: 25, maxLimit: 100 } as const;
 
+/** A filter belongs to one tab: sent|failed on Sent, throttled on Scheduled. */
+const filterMatchesTab = (q: { tab: EmailTab; status?: EmailFilter }) =>
+  q.status === undefined ||
+  (q.tab === 'sent' ? q.status !== 'throttled' : q.status === 'throttled');
+const filterTabMessage = {
+  message: 'status must be sent|failed on the sent tab, throttled on the scheduled tab',
+  path: ['status'],
+};
+
 /** GET /api/emails query. */
 export const listEmailsQuerySchema = z
   .object({
@@ -26,31 +35,29 @@ export const listEmailsQuerySchema = z
       .max(EMAIL_LIST_LIMITS.maxLimit)
       .default(EMAIL_LIST_LIMITS.defaultLimit),
   })
-  .refine(
-    (q) =>
-      q.status === undefined ||
-      (q.tab === 'sent' ? q.status !== 'throttled' : q.status === 'throttled'),
-    {
-      message: 'status must be sent|failed on the sent tab, throttled on the scheduled tab',
-      path: ['status'],
-    },
-  );
+  .refine(filterMatchesTab, filterTabMessage);
 export type ListEmailsQuery = z.infer<typeof listEmailsQuerySchema>;
 
 export const SEARCH_LIMITS = { maxQueryLength: 200 } as const;
 
-/** GET /api/emails/search query. Returns the same ListEmailsResponse as the list endpoint. */
-export const searchEmailsQuerySchema = z.object({
-  q: z.string().trim().min(1, 'Type something to search').max(SEARCH_LIMITS.maxQueryLength),
-  tab: emailTabSchema,
-  cursor: z.string().max(1024).optional(),
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(EMAIL_LIST_LIMITS.maxLimit)
-    .default(EMAIL_LIST_LIMITS.defaultLimit),
-});
+/**
+ * GET /api/emails/search query: the list's tab and filter plus `q`. Returns the same
+ * ListEmailsResponse as the list endpoint.
+ */
+export const searchEmailsQuerySchema = z
+  .object({
+    q: z.string().trim().min(1, 'Type something to search').max(SEARCH_LIMITS.maxQueryLength),
+    tab: emailTabSchema,
+    status: emailFilterSchema.optional(),
+    cursor: z.string().max(1024).optional(),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(EMAIL_LIST_LIMITS.maxLimit)
+      .default(EMAIL_LIST_LIMITS.defaultLimit),
+  })
+  .refine(filterMatchesTab, filterTabMessage);
 export type SearchEmailsQuery = z.infer<typeof searchEmailsQuerySchema>;
 
 /** One row in the Scheduled/Sent lists (also returned by search). Dates are ISO strings. */

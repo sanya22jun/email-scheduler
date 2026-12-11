@@ -26,7 +26,11 @@ export const INDEX_SETTINGS: estypes.IndicesIndexSettings = {
   },
 };
 
-/** Mapping from plan §8, plus `id` (sortable tiebreaker) and `completedAt` (Sent-tab order). */
+/**
+ * Mapping from plan §8, plus `id` (sortable tiebreaker), `completedAt` (Sent-tab order) and
+ * `deferCount` (the Throttled filter). New fields are added to existing indices on boot
+ * (ensureIndex); documents written before that gain them on the next index or `pnpm reindex`.
+ */
 export const INDEX_MAPPINGS: estypes.MappingTypeMapping = {
   dynamic: 'strict',
   properties: {
@@ -35,6 +39,7 @@ export const INDEX_MAPPINGS: estypes.MappingTypeMapping = {
     campaignId: { type: 'keyword' },
     senderEmail: { type: 'keyword', normalizer: 'lowercase' },
     status: { type: 'keyword' },
+    deferCount: { type: 'integer' },
     toAddress: {
       type: 'text',
       analyzer: 'email_parts',
@@ -56,6 +61,7 @@ export interface EmailDoc {
   campaignId: string;
   senderEmail: string;
   status: EmailStatus;
+  deferCount: number;
   toAddress: string;
   subject: string;
   bodyText: string;
@@ -70,6 +76,7 @@ export interface EmailForDoc {
   userId: string;
   campaignId: string;
   status: EmailStatus;
+  deferCount: number;
   toAddress: string;
   scheduledAt: Date;
   sentAt: Date | null;
@@ -92,6 +99,7 @@ export function toEmailDoc(
     campaignId: email.campaignId,
     senderEmail,
     status: email.status,
+    deferCount: email.deferCount,
     toAddress: email.toAddress,
     subject: campaign.subject,
     bodyText: campaign.bodyText,

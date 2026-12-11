@@ -109,6 +109,28 @@ describe('GET /api/emails/search', () => {
     ]);
   });
 
+  it('applies the list filters: sent / failed on Sent, throttled on Scheduled', async () => {
+    const { cookie } = await seed([
+      { toAddress: 'on-time@filters.test', status: 'SCHEDULED' },
+      { toAddress: 'deferred@filters.test', status: 'SCHEDULED', deferCount: 1 },
+      { toAddress: 'delivered@filters.test', status: 'SENT', sentAt: new Date() },
+      { toAddress: 'bounced@filters.test', status: 'FAILED', failedAt: new Date() },
+    ]);
+    const q = 'filters';
+    expect(
+      addresses((await get(cookie, { q, tab: 'scheduled', status: 'throttled' })).body),
+    ).toEqual(['deferred@filters.test']);
+    expect(addresses((await get(cookie, { q, tab: 'sent', status: 'sent' })).body)).toEqual([
+      'delivered@filters.test',
+    ]);
+    expect(addresses((await get(cookie, { q, tab: 'sent', status: 'failed' })).body)).toEqual([
+      'bounced@filters.test',
+    ]);
+    // A filter from the other tab is rejected, as on the list endpoint.
+    expect((await get(cookie, { q, tab: 'sent', status: 'throttled' })).status).toBe(400);
+    expect((await get(cookie, { q, tab: 'scheduled', status: 'failed' })).status).toBe(400);
+  });
+
   it("only ever returns the signed-in user's emails", async () => {
     await seed([{ toAddress: 'secret@private.test' }]);
     const other = await seed([{ toAddress: 'mine@private.test' }]);

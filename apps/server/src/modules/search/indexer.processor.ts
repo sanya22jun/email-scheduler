@@ -24,6 +24,7 @@ const emailSelect = {
   userId: true,
   campaignId: true,
   status: true,
+  deferCount: true,
   toAddress: true,
   scheduledAt: true,
   sentAt: true,

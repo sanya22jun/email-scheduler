@@ -22,6 +22,7 @@
   --color-ink-soft: #4a5565; /* secondary text, popover items */
   --color-ink-muted: #6a7282; /* meta text: emails, dates, counts */
   --color-ink-faint: #99a1af; /* placeholders, snippets */
+  --color-ink-ghost: #d1d5dc; /* decorative icons (row star) */
 
   /* Surfaces and lines */
   --color-surface: #ffffff;

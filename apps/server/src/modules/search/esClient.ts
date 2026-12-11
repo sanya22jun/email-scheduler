@@ -28,7 +28,16 @@ export async function createIndex(es: Client, index: string, alias?: string): Pr
  * Safe to race: the first index has a fixed name, so a second creator just sees it exist.
  */
 export async function ensureIndex(es: Client, alias: string, logger: Logger): Promise<void> {
-  if (await es.indices.existsAlias({ name: alias })) return;
+  if (await es.indices.existsAlias({ name: alias })) {
+    // Fields added to INDEX_MAPPINGS after the index was created. Adding a field is always
+    // allowed; changing one isn't, and needs `pnpm reindex`.
+    try {
+      await es.indices.putMapping({ index: alias, properties: INDEX_MAPPINGS.properties });
+    } catch (err) {
+      logger.warn({ err, alias }, 'search mapping is out of date; run `pnpm reindex`');
+    }
+    return;
+  }
   if (await es.indices.exists({ index: alias })) {
     // A plain index with the alias's name (e.g. created by hand). It still works for reads
     // and writes; `pnpm reindex` replaces it with a versioned index behind the alias.
