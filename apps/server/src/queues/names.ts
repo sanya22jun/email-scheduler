@@ -15,6 +15,20 @@ export interface EmailSendJobData {
   slotAt?: number;
 }
 
+/** slack-notify SENDER_LIMIT payload: everything the Slack message needs (plan §9). */
+export interface SenderLimitPayload {
+  senderId: string;
+  senderEmail: string;
+  campaignId: string;
+  campaignSubject: string;
+  /** The per-sender cap that was reached (N of N/N). */
+  limit: number;
+  windowStart: string;
+  windowEnd: string;
+  /** When queued emails for this sender continue (start of the next window). */
+  resumeAt: string;
+}
+
 /** slack-notify (Phase 11). */
 export interface SlackNotifyJobData {
   userId: string;

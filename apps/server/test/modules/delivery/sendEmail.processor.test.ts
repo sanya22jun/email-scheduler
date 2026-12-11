@@ -1,4 +1,4 @@
-import { UnrecoverableError, type Job } from 'bullmq';
+import { DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import { pino } from 'pino';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +10,8 @@ import {
   createStateMachine,
   DELIVERY_STATE_UNKNOWN,
 } from '../../../src/modules/delivery/stateMachine.js';
-import type { EmailSendJobData } from '../../../src/queues/names.js';
+import type { SlotReservation } from '../../../src/modules/throttle/reserveSlot.js';
+import type { EmailSendJobData, SlackNotifyJobData } from '../../../src/queues/names.js';
 import { createTestPrisma, createTestUser } from '../../support/db.js';
 import {
   createCampaignWithEmails,
@@ -24,18 +25,53 @@ afterAll(() => prisma.$disconnect());
 const smtpError = (code: number, message = `${code} smtp error`) =>
   Object.assign(new Error(message), { responseCode: code });
 
-/** Minimal stand-in for a BullMQ Job: just what the processor reads. */
-function fakeJob(emailId: string, attemptsMade = 0, attempts = 3) {
-  return {
+type FakeJob = Job<EmailSendJobData> & {
+  moveToDelayed: ReturnType<typeof vi.fn>;
+  updateData: ReturnType<typeof vi.fn>;
+};
+
+/** Minimal stand-in for a BullMQ Job: just what the processor reads and calls. */
+function fakeJob(
+  emailId: string,
+  attemptsMade = 0,
+  attempts = 3,
+  data: Partial<EmailSendJobData> = {},
+) {
+  const job = {
     id: emailId,
-    data: { emailId },
+    data: { emailId, ...data } as EmailSendJobData,
     attemptsMade,
     attemptsStarted: attemptsMade + 1,
     opts: { attempts },
-  } as unknown as Job<EmailSendJobData>;
+    moveToDelayed: vi.fn(async () => undefined),
+    updateData: vi.fn(async (next: EmailSendJobData) => {
+      job.data = next;
+    }),
+  };
+  return job as unknown as FakeJob;
 }
 
-function setup(sendImpl?: (mail: { messageId: string; to: string }) => Promise<unknown>) {
+/** A throttle that always grants "now" unless a test overrides reserve(). */
+function fakeThrottle(overrides: Partial<SlotReservation> = {}) {
+  return {
+    config: { senderGapMs: 2000, senderMax: 5, globalMax: 0, windowMs: 120_000, prefix: 'thr' },
+    reserve: vi.fn(async (): Promise<SlotReservation> => ({
+      slotAt: Date.now(),
+      deferred: false,
+      hitSender: false,
+      notify: false,
+      window: Math.floor(Date.now() / 120_000),
+      notifyWindow: null,
+      senderCount: 1,
+      ...overrides,
+    })),
+  };
+}
+
+function setup(
+  sendImpl?: (mail: { messageId: string; to: string }) => Promise<unknown>,
+  throttle = fakeThrottle(),
+) {
   const sendMail = vi.fn(
     sendImpl ??
       (async (mail: { messageId: string }) => ({
@@ -44,15 +80,18 @@ function setup(sendImpl?: (mail: { messageId: string; to: string }) => Promise<u
       })),
   );
   const enqueueIndexEmail = vi.fn(async () => undefined);
+  const enqueueSlack = vi.fn(async (_data: SlackNotifyJobData) => undefined);
   const states = createStateMachine(prisma);
   const process = createSendEmailProcessor({
     prisma,
     states,
     transports: { get: () => ({ sendMail }) as never },
+    throttle,
     enqueueIndexEmail,
+    enqueueSlack,
     logger: pino({ level: 'silent' }),
   });
-  return { process, sendMail, enqueueIndexEmail, states };
+  return { process, sendMail, enqueueIndexEmail, enqueueSlack, states, throttle };
 }
 
 async function oneEmail(fixture: EmailFixture = {}) {
@@ -185,6 +224,123 @@ describe('failures and retries', () => {
     const { process, enqueueIndexEmail } = setup();
     enqueueIndexEmail.mockRejectedValue(new Error('redis down'));
     expect(await process(fakeJob(id))).toBe('sent');
+  });
+});
+
+describe('throttle step', () => {
+  it('postpones to a future slot: saves slotAt, shows the real time, moves to delayed, no send', async () => {
+    const id = await oneEmail();
+    const slotAt = Date.now() + 60_000;
+    const { process, sendMail, enqueueIndexEmail } = setup(undefined, fakeThrottle({ slotAt }));
+    const job = fakeJob(id);
+
+    await expect(process(job, 'tok')).rejects.toBeInstanceOf(DelayedError);
+    expect(job.updateData).toHaveBeenCalledWith({ emailId: id, slotAt });
+    expect(job.moveToDelayed).toHaveBeenCalledWith(slotAt, 'tok');
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(enqueueIndexEmail).toHaveBeenCalledWith(id);
+    const r = await row(id);
+    expect(r.status).toBe('SCHEDULED');
+    expect(r.scheduledAt.getTime()).toBe(slotAt);
+    expect(r.deferCount).toBe(0); // same window: gap-only postponement is not "throttled"
+  });
+
+  it('counts a push into a later window as a deferral', async () => {
+    const id = await oneEmail();
+    const { process } = setup(
+      undefined,
+      fakeThrottle({ slotAt: Date.now() + 120_000, deferred: true }),
+    );
+    await expect(process(fakeJob(id), 'tok')).rejects.toBeInstanceOf(DelayedError);
+    expect((await row(id)).deferCount).toBe(1);
+  });
+
+  it('never re-reserves: a job whose slot is due just sends', async () => {
+    const id = await oneEmail();
+    const throttle = fakeThrottle();
+    const { process, sendMail } = setup(undefined, throttle);
+    expect(await process(fakeJob(id, 0, 3, { slotAt: Date.now() - 5 }))).toBe('sent');
+    expect(throttle.reserve).not.toHaveBeenCalled();
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('a job that wakes early goes back to the SAME slot without reserving again', async () => {
+    const id = await oneEmail();
+    const throttle = fakeThrottle();
+    const { process, sendMail } = setup(undefined, throttle);
+    const slotAt = Date.now() + 10_000;
+    const job = fakeJob(id, 0, 3, { slotAt });
+    await expect(process(job, 'tok')).rejects.toBeInstanceOf(DelayedError);
+    expect(job.moveToDelayed).toHaveBeenCalledWith(slotAt, 'tok');
+    expect(throttle.reserve).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('passes the campaign gap and hourly limit to the throttle', async () => {
+    const user = await createTestUser(prisma);
+    const sender = await createTestSender(prisma, user);
+    const { campaignId, emailIds } = await createCampaignWithEmails(prisma, user, sender.id, [{}], {
+      subject: 'S',
+      bodyHtml: '<p>B</p>',
+    });
+    await prisma.campaign.update({
+      where: { id: campaignId },
+      data: { delayMs: 7000, hourlyLimit: 3 },
+    });
+    const throttle = fakeThrottle();
+    const { process } = setup(undefined, throttle);
+    await process(fakeJob(emailIds[0]!));
+    expect(throttle.reserve).toHaveBeenCalledWith({
+      senderId: sender.id,
+      campaignId,
+      campaignGapMs: 7000,
+      campaignMax: 3,
+    });
+  });
+
+  it('enqueues one SENDER_LIMIT Slack job when the reservation says notify', async () => {
+    const id = await oneEmail();
+    const windowMs = 120_000;
+    const w = Math.floor(Date.now() / windowMs);
+    const { process, enqueueSlack } = setup(
+      undefined,
+      fakeThrottle({
+        slotAt: (w + 1) * windowMs,
+        deferred: true,
+        hitSender: true,
+        notify: true,
+        notifyWindow: w,
+      }),
+    );
+    await expect(process(fakeJob(id), 'tok')).rejects.toBeInstanceOf(DelayedError);
+    expect(enqueueSlack).toHaveBeenCalledTimes(1);
+    const data = enqueueSlack.mock.calls[0]![0] as {
+      kind: string;
+      payload: Record<string, unknown>;
+    };
+    expect(data.kind).toBe('SENDER_LIMIT');
+    expect(data.payload).toMatchObject({
+      limit: 5,
+      windowStart: new Date(w * windowMs).toISOString(),
+      resumeAt: new Date((w + 1) * windowMs).toISOString(),
+    });
+  });
+
+  it('a Slack enqueue failure never blocks the send', async () => {
+    const id = await oneEmail();
+    const { process, enqueueSlack } = setup(undefined, fakeThrottle({ notify: true }));
+    enqueueSlack.mockRejectedValue(new Error('redis down'));
+    expect(await process(fakeJob(id))).toBe('sent');
+  });
+
+  it('a transient SMTP failure clears slotAt so the retry reserves a fresh slot', async () => {
+    const id = await oneEmail();
+    const { process } = setup(async () => {
+      throw smtpError(421);
+    });
+    const job = fakeJob(id, 0, 3, { slotAt: Date.now() });
+    await expect(process(job)).rejects.toThrow('421');
+    expect(job.data.slotAt).toBeUndefined();
   });
 });
 

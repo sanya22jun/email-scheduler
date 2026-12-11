@@ -6,6 +6,7 @@ import { createSecretBox } from '../../src/lib/crypto.js';
 import { createSendEmailProcessor } from '../../src/modules/delivery/sendEmail.processor.js';
 import { createStateMachine } from '../../src/modules/delivery/stateMachine.js';
 import { createTransportCache } from '../../src/modules/senders/transport.js';
+import { createThrottle, type ThrottleConfig } from '../../src/modules/throttle/reserveSlot.js';
 import { QUEUE, type EmailSendJobData } from '../../src/queues/names.js';
 import { createTestPrisma, createTestUser } from '../support/db.js';
 import { createCampaignWithEmails, createTestSender } from '../support/fixtures.js';
@@ -19,7 +20,9 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function startWorker(opts: { concurrency?: number; sendDelayMs?: number } = {}) {
+function startWorker(
+  opts: { concurrency?: number; sendDelayMs?: number; throttle?: Partial<ThrottleConfig> } = {},
+) {
   const box = createSecretBox(randomBytes(32).toString('base64'));
   const dryRun = createTransportCache({ dryRun: true, maxConnections: 2, decrypt: box.decrypt });
   const sent: string[] = [];
@@ -41,7 +44,17 @@ function startWorker(opts: { concurrency?: number; sendDelayMs?: number } = {}) 
       prisma,
       states: createStateMachine(prisma),
       transports,
+      // Real Lua script, keys isolated under this file's queue prefix.
+      throttle: createThrottle(queues.connection, {
+        senderGapMs: 0,
+        senderMax: 1000,
+        globalMax: 0,
+        windowMs: 3_600_000,
+        prefix: `${queues.prefix}:thr`,
+        ...opts.throttle,
+      }),
       enqueueIndexEmail: queues.producers.enqueueIndexEmail,
+      enqueueSlack: queues.producers.enqueueSlack,
       logger: pino({ level: 'silent' }),
     }),
     {
@@ -111,5 +124,48 @@ describe('email-send worker', () => {
     expect((await prisma.email.findUniqueOrThrow({ where: { id: emailIds[0]! } })).status).toBe(
       'SENT',
     );
+  });
+
+  it('throttles through the real queue: due jobs are spread to their reserved slots, gap apart', async () => {
+    const user = await createTestUser(prisma);
+    const sender = await createTestSender(prisma, user);
+    const now = new Date();
+    const { emailIds } = await createCampaignWithEmails(prisma, user, sender.id, [{}, {}, {}, {}]);
+    const { worker, sent } = startWorker({
+      concurrency: 4,
+      throttle: { senderGapMs: 300, prefix: `${queues.prefix}:thr2` },
+    });
+    const allDone = new Promise<void>((resolve) => {
+      let n = 0;
+      worker.on('completed', () => {
+        if (++n === 4) resolve();
+      });
+    });
+
+    // All four are due at once; the throttle must spread them 300 ms apart.
+    await queues.producers.enqueueEmails(emailIds.map((id) => ({ id, runAt: now })));
+    await allDone;
+    await worker.close();
+
+    const rows = await prisma.email.findMany({ where: { id: { in: emailIds } } });
+    expect(rows.every((r) => r.status === 'SENT')).toBe(true);
+    expect(sent).toHaveLength(4);
+    const times = rows.map((r) => r.sentAt!.getTime()).sort((a, b) => a - b);
+    // Reserved slots (Redis clock) are exactly one gap apart...
+    const slots = rows
+      .filter((r) => r.scheduledAt.getTime() !== r.plannedAt.getTime())
+      .map((r) => r.scheduledAt.getTime())
+      .sort((a, b) => a - b);
+    for (let i = 1; i < slots.length; i++) expect(slots[i]! - slots[i - 1]!).toBe(300);
+    // ...and the sends really are spread out (loose: wall-clock times include pickup jitter).
+    expect(times.at(-1)! - times[0]!).toBeGreaterThanOrEqual(700);
+    // Postponed rows show their real slot; spacing alone is not "Throttled".
+    expect(rows.filter((r) => r.scheduledAt.getTime() !== r.plannedAt.getTime())).toHaveLength(3);
+    expect(rows.every((r) => r.deferCount === 0)).toBe(true);
+    // A postponement is a delay, not an attempt: only the send itself counts.
+    for (const id of emailIds) {
+      const job = await queues.producers.queues.emailSend.getJob(id);
+      expect(job!.attemptsMade).toBe(1);
+    }
   });
 });
