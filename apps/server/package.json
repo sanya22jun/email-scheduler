@@ -19,7 +19,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "reindex": "tsx --conditions=@app/source scripts/reindex.ts",
-    "load:test": "node -e \"console.log('load:test: not implemented yet (Phase 17)')\""
+    "load:test": "tsx --conditions=@app/source scripts/loadTest.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",

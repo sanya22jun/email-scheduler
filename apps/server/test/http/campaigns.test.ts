@@ -232,4 +232,27 @@ describe('performance', () => {
     // The plan's bar is < 1 s against the real server; allow slack for a cold test process.
     expect(elapsed).toBeLessThan(3000);
   });
+
+  it('the 5000-recipient maximum spans several insert and enqueue batches without gaps', async () => {
+    const { sender, cookie } = await signIn(prisma, sessions);
+    const recipients = Array.from({ length: 5000 }, (_, i) => `max${i}@example.com`);
+    const res = await post(cookie, body(sender.id, { recipients, delaySeconds: 1 }));
+    expect(res.status).toBe(201);
+
+    const rows = await prisma.email.findMany({
+      where: { campaignId: res.body.campaignId },
+      orderBy: { seq: 'asc' },
+      select: { id: true, seq: true, toAddress: true, plannedAt: true },
+    });
+    expect(rows).toHaveLength(5000);
+    // seq 0..4999 in order, recipients in upload order, 1 s apart across batch boundaries.
+    expect(rows.every((r, i) => r.seq === i && r.toAddress === `max${i}@example.com`)).toBe(true);
+    for (const i of [999, 1000, 4999]) {
+      expect(rows[i]!.plannedAt.getTime() - rows[i - 1]!.plannedAt.getTime()).toBe(1000);
+    }
+
+    const jobs = await queues.producers.queues.emailSend.getJobs(['delayed', 'waiting']);
+    const mine = new Set(rows.map((r) => r.id));
+    expect(jobs.filter((j) => mine.has(j.id!))).toHaveLength(5000);
+  }, 60_000);
 });
