@@ -36,7 +36,7 @@ export const envSchema = z.object({
     'info',
   ),
 
-  DATABASE_URL: withDefault(url(), 'postgres://app:app@localhost:5432/scheduler'),
+  DATABASE_URL: withDefault(url(), 'postgres://app:app@127.0.0.1:5432/scheduler'),
   REDIS_URL: withDefault(url(), 'redis://localhost:6379'),
   ELASTICSEARCH_URL: withDefault(url(), 'http://localhost:9200'),
   ES_INDEX: withDefault(
@@ -81,6 +81,10 @@ export const envSchema = z.object({
   ),
   HEALTHCHECK_TIMEOUT_MS: withDefault(int(100, 60_000), 2000),
   SHUTDOWN_TIMEOUT_MS: withDefault(int(1000, 300_000), 15_000),
+  SESSION_TTL_SECONDS: withDefault(int(60), 7 * 24 * 3600),
+  OAUTH_STATE_TTL_SECONDS: withDefault(int(60, 3600), 600),
+  PROVISION_TIMEOUT_MS: withDefault(int(1000, 300_000), 30_000),
+  SMTP_POOL_MAX_CONNECTIONS: withDefault(int(1, 50), 2),
 });
 
 export type Env = z.infer<typeof envSchema>;

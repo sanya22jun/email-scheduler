@@ -1,16 +1,34 @@
 // Entry point: HTTP API (Bull Board is mounted here in Phase 9).
+import nodemailer from 'nodemailer';
 import { env } from './config/env.js';
+import { createSecretBox } from './lib/crypto.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { createRedis } from './lib/redis.js';
 import { registerFatalHandlers, registerShutdown } from './lib/shutdown.js';
+import { createGoogleAuth } from './modules/auth/google.js';
+import { createSessionService } from './modules/auth/session.js';
 import { createEsClient } from './modules/search/esClient.js';
 import { createApp } from './http/app.js';
+import { authRouter } from './http/routes/auth.js';
+import { sendersRouter } from './http/routes/senders.js';
 
 registerFatalHandlers(logger);
 
+const secureCookies = env.NODE_ENV === 'production';
 const redis = createRedis('client', 'api');
 const es = createEsClient(env.ELASTICSEARCH_URL);
+const secrets = createSecretBox(env.APP_ENCRYPTION_KEY);
+const sessions = createSessionService({
+  secret: env.SESSION_SECRET,
+  ttlSeconds: env.SESSION_TTL_SECONDS,
+  secureCookies,
+});
+const google = createGoogleAuth({
+  clientId: env.GOOGLE_CLIENT_ID,
+  clientSecret: env.GOOGLE_CLIENT_SECRET,
+  redirectUri: env.GOOGLE_REDIRECT_URI,
+});
 
 const app = createApp({
   logger,
@@ -22,6 +40,26 @@ const app = createApp({
     redis: () => redis.ping(),
     elasticsearch: () => es.ping(),
   },
+  apiRouters: [
+    authRouter({
+      prisma,
+      google,
+      sessions,
+      webAppUrl: env.WEB_APP_URL,
+      stateTtlSeconds: env.OAUTH_STATE_TTL_SECONDS,
+      secureCookies,
+    }),
+    sendersRouter({
+      sessions,
+      provision: {
+        prisma,
+        createAccount: () => nodemailer.createTestAccount(),
+        encrypt: secrets.encrypt,
+        sendersPerUser: env.SENDERS_PER_USER,
+        timeoutMs: env.PROVISION_TIMEOUT_MS,
+      },
+    }),
+  ],
 });
 
 // Connect eagerly: Prisma's first query otherwise pays the engine start-up cost.
