@@ -164,16 +164,24 @@ describe('reserveSlot (Lua, real Redis)', () => {
     expect(new Set(slots.map((s) => s.slotAt)).size).toBe(12);
   });
 
-  it('the notify flag is true exactly once per sender per window', async () => {
+  it('alerts once per sender, only about the window running now', async () => {
     const throttle = createThrottle(main, cfg({ senderMax: 5 }));
     const { senderId, campaignId } = ids();
     const slots = await sequential(12, () =>
       throttle.reserve({ senderId, campaignId, campaignGapMs: 0, campaignMax: 100 }),
     );
-    const notified = slots.filter((s) => s.notify);
-    // Window 0 fills on #5, window 1 fills on #10; window 2 (2 of 5) never fills.
-    expect(slots.map((s, i) => (s.notify ? i + 1 : null)).filter(Boolean)).toEqual([5, 10]);
-    expect(new Set(notified.map((s) => s.notifyWindow)).size).toBe(notified.length);
+    // #5 uses up the current window. #10 fills the NEXT window, booked in advance: no alert.
+    expect(slots.map((s, i) => (s.notify ? i + 1 : null)).filter(Boolean)).toEqual([5]);
+    expect(slots[4]!.notifyWindow).toBe(slots[0]!.window);
+
+    // Still the same window: another campaign on this sender finds it full, but it was announced.
+    const again = await throttle.reserve({
+      senderId,
+      campaignId: randomUUID(),
+      campaignGapMs: 0,
+      campaignMax: 100,
+    });
+    expect(again.notify).toBe(false);
 
     // A different sender gets its own alert.
     const otherSender = ids();
@@ -183,16 +191,33 @@ describe('reserveSlot (Lua, real Redis)', () => {
     expect(other.filter((s) => s.notify)).toHaveLength(1);
   });
 
-  it('concurrent callers on a full sender still produce one alert for that window', async () => {
+  it('a window booked in advance alerts once it is the current window and is hit again', async () => {
+    const W = 3000;
+    // Start just after a window boundary (Redis clock) so the first two land in one window.
+    const [sec, micro] = await main.time();
+    const redisNow = Number(sec) * 1000 + Math.floor(Number(micro) / 1000);
+    await new Promise((r) => setTimeout(r, W - (redisNow % W) + 100));
+
+    const throttle = createThrottle(main, cfg({ senderMax: 2, windowMs: W }));
+    const { senderId, campaignId } = ids();
+    const input = { senderId, campaignId, campaignGapMs: 0, campaignMax: 100 };
+    const booked = await sequential(4, () => throttle.reserve(input));
+    expect(booked.map((s) => s.notify)).toEqual([false, true, false, false]); // w0 now; w1 ahead
+
+    // Wait until window 1 is running; the next reservation finds it full → one alert for it.
+    await new Promise((r) => setTimeout(r, booked[2]!.slotAt - Date.now() + 150));
+    const later = await throttle.reserve(input);
+    expect(later.notify).toBe(true);
+    expect(later.notifyWindow).toBe(booked[2]!.window);
+    expect((await throttle.reserve(input)).notify).toBe(false);
+  });
+
+  it('concurrent callers on a full sender produce a single alert', async () => {
     const throttle = createThrottle(main, cfg({ senderMax: 3 }));
     const { senderId, campaignId } = ids();
     const input = { senderId, campaignId, campaignGapMs: 0, campaignMax: 100 };
-    const slots = await Promise.all(Array.from({ length: 6 }, () => throttle.reserve(input)));
-    const byWindow = new Map<number, number>();
-    for (const s of slots.filter((x) => x.notify))
-      byWindow.set(s.notifyWindow!, (byWindow.get(s.notifyWindow!) ?? 0) + 1);
-    expect([...byWindow.values()].every((n) => n === 1)).toBe(true);
-    expect(byWindow.size).toBe(2); // both windows filled (3 + 3)
+    const slots = await Promise.all(Array.from({ length: 9 }, () => throttle.reserve(input)));
+    expect(slots.filter((s) => s.notify)).toHaveLength(1);
   });
 
   it('the global cap (when > 0) applies across senders', async () => {

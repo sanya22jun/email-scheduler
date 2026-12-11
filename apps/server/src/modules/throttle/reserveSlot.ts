@@ -34,7 +34,7 @@ export interface SlotReservation {
   deferred: boolean;
   /** The sender's cap was full in a window this reservation looked at. */
   hitSender: boolean;
-  /** First caller for this sender/window to see the cap reached: send one Slack message. */
+  /** First caller to see this sender's cap reached in the window running now: one Slack alert. */
   notify: boolean;
   /** Window index of the slot (floor(slotAt / windowMs)). */
   window: number;

@@ -9,12 +9,14 @@ import { registerFatalHandlers, registerShutdown } from './lib/shutdown.js';
 import { createGoogleAuth } from './modules/auth/google.js';
 import { createSessionService } from './modules/auth/session.js';
 import { createEsClient } from './modules/search/esClient.js';
+import { createSlackOAuth } from './modules/slack/oauth.js';
 import { createApp } from './http/app.js';
 import { basicAuth } from './http/middleware/basicAuth.js';
 import { authRouter } from './http/routes/auth.js';
 import { campaignsRouter } from './http/routes/campaigns.js';
 import { emailsRouter } from './http/routes/emails.js';
 import { searchRouter } from './http/routes/search.js';
+import { slackRouter } from './http/routes/slack.js';
 import { sendersRouter } from './http/routes/senders.js';
 import { BOARD_PATH, createBoardRouter } from './queues/board.js';
 import { queueConnection } from './queues/connection.js';
@@ -37,6 +39,16 @@ const google = createGoogleAuth({
   clientId: env.GOOGLE_CLIENT_ID,
   clientSecret: env.GOOGLE_CLIENT_SECRET,
   redirectUri: env.GOOGLE_REDIRECT_URI,
+});
+
+const slackOAuth = createSlackOAuth({
+  clientId: env.SLACK_CLIENT_ID,
+  clientSecret: env.SLACK_CLIENT_SECRET,
+  redirectUri: env.SLACK_REDIRECT_URI,
+  stateSecret: env.SESSION_SECRET,
+  stateTtlSeconds: env.OAUTH_STATE_TTL_SECONDS,
+  redis,
+  timeoutMs: env.SLACK_API_TIMEOUT_MS,
 });
 
 const app = createApp({
@@ -80,6 +92,15 @@ const app = createApp({
     // Before emailsRouter: /emails/:id would otherwise match /emails/search.
     searchRouter({ prisma, es, index: env.ES_INDEX, sessions }),
     emailsRouter({ prisma, sessions }),
+    slackRouter({
+      prisma,
+      sessions,
+      oauth: slackOAuth,
+      encrypt: secrets.encrypt,
+      decrypt: secrets.decrypt,
+      enqueueSlack: producers.enqueueSlack,
+      webAppUrl: env.WEB_APP_URL,
+    }),
   ],
   mounts: [
     {

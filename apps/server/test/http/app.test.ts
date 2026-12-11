@@ -150,6 +150,12 @@ describe('GET /healthz', () => {
     expect(res.body.checks.db.status).toBe('ok');
   });
 
+  it('is also served under /api for the web app (Next.js /api/* rewrite)', async () => {
+    const res = await request(buildApp()).get('/api/healthz');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+  });
+
   it('marks a hanging dependency as down after the timeout', async () => {
     const res = await request(
       buildApp({ ...okProbes, redis: () => new Promise(() => undefined) }),

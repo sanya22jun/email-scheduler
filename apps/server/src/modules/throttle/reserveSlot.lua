@@ -55,6 +55,7 @@ local first = math.floor(t / W)
 
 -- Find the first window with room under every cap (bounded loop).
 local hitSender = false
+local senderFullNow = false -- the sender's cap is already used up in the window running now
 local w = first
 local found = false
 for _ = 1, 10000 do
@@ -68,7 +69,10 @@ for _ = 1, 10000 do
     found = true
     break
   end
-  if s >= senderMax then hitSender = true end
+  if s >= senderMax then
+    hitSender = true
+    if w == nowWindow then senderFullNow = true end
+  end
   t = (w + 1) * W -- jump to the start of the next window
 end
 if not found then
@@ -91,13 +95,13 @@ end
 redis.call('SET', nfSender, t + senderGap, 'PXAT', t + senderGap + W)
 redis.call('SET', nfCampaign, t + campaignGap, 'PXAT', t + campaignGap + W)
 
--- Slack: notify once per sender per window, either when this reservation fills the sender's
--- window or when it found the sender's window already full.
+-- Slack: one alert per sender per window, and only about the window running NOW: either this
+-- reservation used up the sender's last slot in it, or it found the sender already full in it.
+-- Booking ahead into future windows (a big campaign reserved all at once) does not alert;
+-- if the cap is hit again once such a window is current, that window alerts then.
 local notifyWindow = -1
-if hitSender then
-  notifyWindow = first
-elseif senderCount == senderMax then
-  notifyWindow = w
+if senderFullNow or (w == nowWindow and senderCount == senderMax) then
+  notifyWindow = nowWindow
 end
 local notify = 0
 if notifyWindow >= 0 then

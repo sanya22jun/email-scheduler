@@ -97,6 +97,8 @@ export const envSchema = z.object({
   ES_REQUEST_TIMEOUT_MS: withDefault(int(100, 120_000), 5000),
   INDEX_CONCURRENCY: withDefault(int(1, 100), 5),
   INDEX_BULK_SIZE: withDefault(int(1, 10_000), 500),
+  SLACK_API_TIMEOUT_MS: withDefault(int(100, 120_000), 5000),
+  SLACK_NOTIFY_CONCURRENCY: withDefault(int(1, 100), 2),
 });
 
 export type Env = z.infer<typeof envSchema>;

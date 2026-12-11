@@ -27,8 +27,10 @@ Because Redis runs the script one call at a time, 1000 jobs that come due togeth
 distinct, correctly spaced slots, even across several worker processes.
 
 The Scheduled list always shows the real slot. An email that had to wait for a later window
-is counted in `deferCount` and shows the "Throttled" pill. When a sender fills a window, the
-first job to notice queues one Slack message for that sender and window.
+is counted in `deferCount` and shows the "Throttled" pill. When a sender reaches its cap in
+the window that is running now, the first job to notice queues one Slack message for that
+sender and window. Windows booked in advance by a large campaign don't alert until they are
+current and hit again.
 
 Trade-off: fixed windows rather than sliding ones. They are simple and predictable, but they
 can burst at a window boundary.

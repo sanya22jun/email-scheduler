@@ -9,11 +9,17 @@ import { createSendEmailProcessor } from './modules/delivery/sendEmail.processor
 import { createStateMachine } from './modules/delivery/stateMachine.js';
 import { reconcile } from './modules/recovery/reconcile.js';
 import { createTransportCache } from './modules/senders/transport.js';
+import { createNotifierProcessor } from './modules/slack/notifier.processor.js';
 import { createEsClient, ensureIndex } from './modules/search/esClient.js';
 import { createIndexerProcessor } from './modules/search/indexer.processor.js';
 import { createThrottle } from './modules/throttle/reserveSlot.js';
 import { queueConnection, workerConnection } from './queues/connection.js';
-import { QUEUE, type EmailSendJobData, type SearchIndexJobData } from './queues/names.js';
+import {
+  QUEUE,
+  type EmailSendJobData,
+  type SearchIndexJobData,
+  type SlackNotifyJobData,
+} from './queues/names.js';
 import { createProducers, queuePolicyFromEnv } from './queues/producers.js';
 
 registerFatalHandlers(logger);
@@ -21,13 +27,15 @@ registerFatalHandlers(logger);
 const queueRedis = queueConnection();
 const sendRedis = workerConnection('email-send-worker');
 const indexRedis = workerConnection('search-index-worker');
+const slackRedis = workerConnection('slack-notify-worker');
 const es = createEsClient(env.ELASTICSEARCH_URL, env.ES_REQUEST_TIMEOUT_MS);
 const producers = createProducers({ connection: queueRedis, policy: queuePolicyFromEnv(env) });
 const states = createStateMachine(prisma);
+const secrets = createSecretBox(env.APP_ENCRYPTION_KEY);
 const transports = createTransportCache({
   dryRun: env.SMTP_DRY_RUN,
   maxConnections: env.SMTP_POOL_MAX_CONNECTIONS,
-  decrypt: createSecretBox(env.APP_ENCRYPTION_KEY).decrypt,
+  decrypt: secrets.decrypt,
 });
 const throttle = createThrottle(queueRedis, {
   senderGapMs: env.MIN_SEND_GAP_MS,
@@ -90,6 +98,24 @@ indexWorker.on('failed', (job, err) =>
 );
 indexWorker.on('error', (err) => logger.error({ err }, 'search-index worker error'));
 
+const slackWorker = new Worker<SlackNotifyJobData>(
+  QUEUE.slackNotify,
+  createNotifierProcessor({
+    prisma,
+    decrypt: secrets.decrypt,
+    logger,
+    timeoutMs: env.SLACK_API_TIMEOUT_MS,
+  }),
+  { connection: slackRedis, concurrency: env.SLACK_NOTIFY_CONCURRENCY },
+);
+slackWorker.on('failed', (job, err) =>
+  logger.warn(
+    { jobId: job?.id, attemptsMade: job?.attemptsMade, err: err.message },
+    'slack-notify job failed',
+  ),
+);
+slackWorker.on('error', (err) => logger.error({ err }, 'slack-notify worker error'));
+
 logger.info(
   {
     concurrency: env.WORKER_CONCURRENCY,
@@ -107,13 +133,17 @@ logger.info(
 
 registerShutdown(logger, env.SHUTDOWN_TIMEOUT_MS, [
   // close() stops taking new jobs and waits for active ones to finish.
-  { name: 'workers', run: () => Promise.all([sendWorker.close(), indexWorker.close()]) },
+  {
+    name: 'workers',
+    run: () => Promise.all([sendWorker.close(), indexWorker.close(), slackWorker.close()]),
+  },
   { name: 'smtp transports', run: async () => transports.closeAll() },
   { name: 'queues', run: () => producers.close() },
   { name: 'prisma', run: () => prisma.$disconnect() },
   {
     name: 'redis',
-    run: () => Promise.all([sendRedis.quit(), indexRedis.quit(), queueRedis.quit()]),
+    run: () =>
+      Promise.all([sendRedis.quit(), indexRedis.quit(), slackRedis.quit(), queueRedis.quit()]),
   },
   { name: 'elasticsearch', run: () => es.close() },
 ]);

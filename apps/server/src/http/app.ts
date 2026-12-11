@@ -41,9 +41,13 @@ export function createApp(opts: AppOptions): Express {
   app.use(express.json({ limit: opts.jsonLimit }));
   app.use(cookieParser(opts.cookieSecret));
 
-  app.use(healthRouter(opts.healthProbes, opts.healthTimeoutMs));
+  // /healthz for infra probes hitting Express directly; /api/healthz for the browser, which
+  // only reaches the API through the Next.js /api/* rewrite.
+  const health = healthRouter(opts.healthProbes, opts.healthTimeoutMs);
+  app.use(health);
 
   const api = Router();
+  api.use(health);
   for (const router of opts.apiRouters ?? []) api.use(router);
   app.use('/api', api);
 

@@ -19,3 +19,4 @@ export * from './campaign.js';
 export * from './email.js';
 export * from './recipients.js';
 export * from './sender.js';
+export * from './slack.js';

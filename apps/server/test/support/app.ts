@@ -8,6 +8,8 @@ import { authRouter } from '../../src/http/routes/auth.js';
 import { campaignsRouter } from '../../src/http/routes/campaigns.js';
 import { emailsRouter } from '../../src/http/routes/emails.js';
 import { searchRouter } from '../../src/http/routes/search.js';
+import { slackRouter } from '../../src/http/routes/slack.js';
+import type { SlackOAuth } from '../../src/modules/slack/oauth.js';
 import { sendersRouter } from '../../src/http/routes/senders.js';
 import type { Producers } from '../../src/queues/producers.js';
 import { createTestUser } from './db.js';
@@ -67,6 +69,8 @@ export function buildTestApp(opts: {
   now?: () => number;
   /** Mounts GET /api/emails/search against this client + alias. */
   search?: { es: Client; index: string };
+  /** Mounts the Slack integration routes with this OAuth client. */
+  slackOAuth?: SlackOAuth;
 }) {
   // TEST_LOG_LEVEL=error pnpm test  → see why a request returned 500.
   const logger = pino({ level: process.env.TEST_LOG_LEVEL ?? 'silent' });
@@ -114,6 +118,19 @@ export function buildTestApp(opts: {
       }),
       ...(opts.search ? [searchRouter({ prisma: opts.prisma, sessions, ...opts.search })] : []),
       emailsRouter({ prisma: opts.prisma, sessions }),
+      ...(opts.slackOAuth
+        ? [
+            slackRouter({
+              prisma: opts.prisma,
+              sessions,
+              oauth: opts.slackOAuth,
+              encrypt: secrets.encrypt,
+              decrypt: secrets.decrypt,
+              enqueueSlack: producers.enqueueSlack,
+              webAppUrl: TEST_WEB_APP_URL,
+            }),
+          ]
+        : []),
     ],
   });
   return { app, sessions, secrets, producers };

@@ -1,1 +1,70 @@
 @import 'tailwindcss';
+
+/*
+ * Design tokens (plan §13.1). Values were sampled from the Figma frames in docs/figma/.
+ * Most of the design uses Tailwind 4's default palette (gray-900 text, green-600 brand,
+ * orange-100/700 pills). The tokens here are the semantic layer every component uses,
+ * so a component never reaches for a raw palette colour.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-silkscreen), ui-monospace, monospace;
+
+  /* Brand green */
+  --color-brand: #00a63e; /* solid buttons, outline text, links */
+  --color-brand-strong: #008236; /* hover on solid */
+  --color-brand-soft: #e5f6ec; /* active nav, Google button, recipient chips */
+  --color-brand-line: #90d8aa; /* outline-pill border */
+  --color-brand-dot: #00c950; /* avatar fallback circle */
+
+  /* Text */
+  --color-ink: #101828;
+  --color-ink-soft: #4a5565; /* secondary text, popover items */
+  --color-ink-muted: #6a7282; /* meta text: emails, dates, counts */
+  --color-ink-faint: #99a1af; /* placeholders, snippets */
+
+  /* Surfaces and lines */
+  --color-surface: #ffffff;
+  --color-field: #f4f7f5; /* filled inputs, search, user card */
+  --color-panel: #fafafa; /* editor area */
+  --color-line: #ebedf0; /* card and input borders */
+  --color-line-soft: #f3f4f6; /* list row dividers */
+
+  /* Status pills */
+  --color-scheduled-bg: #ffedd4;
+  --color-scheduled-line: #ffd6a8;
+  --color-scheduled-fg: #ca3500;
+  --color-sent-bg: #e8eaed;
+  --color-sent-fg: #4a5565;
+  --color-failed-bg: #fef2f2;
+  --color-failed-line: #ffc9c9;
+  --color-failed-fg: #c10007;
+  --color-throttled-bg: #fef9c2;
+  --color-throttled-line: #fff085;
+  --color-throttled-fg: #a65f00;
+
+  /* Highlight block in email bodies (frame 4) */
+  --color-callout-bg: #fefce8;
+  --color-callout-bar: #fdc700;
+
+  --shadow-popover: 0 8px 24px -6px rgb(16 24 40 / 0.14), 0 2px 6px -2px rgb(16 24 40 / 0.06);
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-surface);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Number inputs render as plain "00" boxes in the design: no spinners. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
