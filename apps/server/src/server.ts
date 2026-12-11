@@ -1,4 +1,4 @@
-// Entry point: HTTP API (Bull Board is mounted here in Phase 9).
+// Entry point: HTTP API + Bull Board.
 import nodemailer from 'nodemailer';
 import { env } from './config/env.js';
 import { createSecretBox } from './lib/crypto.js';
@@ -10,10 +10,13 @@ import { createGoogleAuth } from './modules/auth/google.js';
 import { createSessionService } from './modules/auth/session.js';
 import { createEsClient } from './modules/search/esClient.js';
 import { createApp } from './http/app.js';
+import { basicAuth } from './http/middleware/basicAuth.js';
 import { authRouter } from './http/routes/auth.js';
 import { campaignsRouter } from './http/routes/campaigns.js';
 import { emailsRouter } from './http/routes/emails.js';
+import { searchRouter } from './http/routes/search.js';
 import { sendersRouter } from './http/routes/senders.js';
+import { BOARD_PATH, createBoardRouter } from './queues/board.js';
 import { queueConnection } from './queues/connection.js';
 import { createProducers, queuePolicyFromEnv } from './queues/producers.js';
 
@@ -23,7 +26,7 @@ const secureCookies = env.NODE_ENV === 'production';
 const redis = createRedis('client', 'api');
 const queueRedis = queueConnection();
 const producers = createProducers({ connection: queueRedis, policy: queuePolicyFromEnv(env) });
-const es = createEsClient(env.ELASTICSEARCH_URL);
+const es = createEsClient(env.ELASTICSEARCH_URL, env.ES_REQUEST_TIMEOUT_MS);
 const secrets = createSecretBox(env.APP_ENCRYPTION_KEY);
 const sessions = createSessionService({
   secret: env.SESSION_SECRET,
@@ -74,7 +77,18 @@ const app = createApp({
         maxPerHourPerSender: env.MAX_EMAILS_PER_HOUR_PER_SENDER,
       },
     }),
+    // Before emailsRouter: /emails/:id would otherwise match /emails/search.
+    searchRouter({ prisma, es, index: env.ES_INDEX, sessions }),
     emailsRouter({ prisma, sessions }),
+  ],
+  mounts: [
+    {
+      path: BOARD_PATH,
+      handlers: [
+        basicAuth({ user: env.BULL_BOARD_USER, pass: env.BULL_BOARD_PASS, realm: 'Bull Board' }),
+        createBoardRouter(Object.values(producers.queues)),
+      ],
+    },
   ],
 });
 
@@ -82,7 +96,10 @@ const app = createApp({
 await prisma.$connect();
 
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT, env: env.NODE_ENV }, 'api listening');
+  logger.info(
+    { port: env.PORT, env: env.NODE_ENV, bullBoard: `http://localhost:${env.PORT}${BOARD_PATH}` },
+    'api listening',
+  );
 });
 server.on('error', (err) => {
   logger.fatal({ err }, 'api failed to start');

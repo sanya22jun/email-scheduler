@@ -64,14 +64,19 @@ const ENTITIES: Record<string, string> = {
   '&nbsp;': ' ',
 };
 
-/** Plain-text preview of an HTML body for list rows. */
-export function htmlToSnippet(html: string, maxLength: number): string {
-  const text = sanitizeHtml(html.replace(/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/gi, ' $&'), {
+/** HTML body → plain text: block boundaries become spaces, entities decoded, whitespace collapsed. */
+export function htmlToText(html: string): string {
+  return sanitizeHtml(html.replace(/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/gi, ' $&'), {
     allowedTags: [],
     allowedAttributes: {},
   })
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m] ?? m)
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Plain-text preview of an HTML body for list rows. */
+export function htmlToSnippet(html: string, maxLength: number): string {
+  const text = htmlToText(html);
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }

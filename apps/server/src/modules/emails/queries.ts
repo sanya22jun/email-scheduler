@@ -143,6 +143,30 @@ export async function listEmails(
   };
 }
 
+/**
+ * Current list rows for the given ids, scoped to the user (search hydrates its hits here, so
+ * status and dates always come from Postgres). Ids that no longer exist are simply absent.
+ */
+export async function listItemsByIds(
+  prisma: PrismaClient,
+  userId: string,
+  ids: readonly string[],
+): Promise<Map<string, EmailListItem>> {
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.$queryRaw<Omit<ListRow, 'sortAt'>[]>`
+    SELECT e."id", e."campaignId", e."toAddress", e."status", e."plannedAt", e."scheduledAt",
+           e."sentAt", e."failedAt", e."deferCount", c."subject", s."fromEmail" AS "senderEmail"
+    FROM "Email" e
+    JOIN "Campaign" c ON c."id" = e."campaignId"
+    JOIN "Sender" s ON s."id" = e."senderId"
+    WHERE e."userId" = ${userId} AND e."id" IN (${Prisma.join([...ids])})`;
+  const snippets = await snippetsFor(
+    prisma,
+    rows.map((r) => r.campaignId),
+  );
+  return new Map(rows.map((r) => [r.id, toListItem(r, snippets.get(r.campaignId) ?? '')]));
+}
+
 export async function emailStats(prisma: PrismaClient, userId: string): Promise<EmailStats> {
   const groups = await prisma.email.groupBy({
     by: ['status'],

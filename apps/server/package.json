@@ -18,11 +18,13 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "reindex": "node -e \"console.log('reindex: not implemented yet (Phase 10)')\"",
+    "reindex": "tsx --conditions=@app/source scripts/reindex.ts",
     "load:test": "node -e \"console.log('load:test: not implemented yet (Phase 17)')\""
   },
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@bull-board/api": "^6.21.3",
+    "@bull-board/express": "^6.21.3",
     "@elastic/elasticsearch": "^8.19.2",
     "@prisma/client": "^6.19.3",
     "bullmq": "^5.81.6",

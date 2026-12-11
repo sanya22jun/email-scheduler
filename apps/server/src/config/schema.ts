@@ -94,6 +94,9 @@ export const envSchema = z.object({
   INDEX_BACKOFF_MS: withDefault(int(0), 5000),
   INDEX_DEBOUNCE_MS: withDefault(int(0, 60_000), 1000),
   RECONCILE_LOCK_MS: withDefault(int(1000, 3_600_000), 60_000),
+  ES_REQUEST_TIMEOUT_MS: withDefault(int(100, 120_000), 5000),
+  INDEX_CONCURRENCY: withDefault(int(1, 100), 5),
+  INDEX_BULK_SIZE: withDefault(int(1, 10_000), 500),
 });
 
 export type Env = z.infer<typeof envSchema>;

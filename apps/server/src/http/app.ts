@@ -1,4 +1,4 @@
-import express, { Router, type Express } from 'express';
+import express, { Router, type Express, type RequestHandler } from 'express';
 import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
@@ -14,6 +14,8 @@ export interface AppOptions {
   healthTimeoutMs: number;
   /** Feature routers mounted under /api (added phase by phase). */
   apiRouters?: Router[];
+  /** Other mounts outside /api, e.g. Bull Board at /admin/queues (behind basic auth). */
+  mounts?: { path: string; handlers: RequestHandler[] }[];
 }
 
 /** Express app factory. No listening, no globals: server.ts and tests both build it. */
@@ -26,7 +28,12 @@ export function createApp(opts: AppOptions): Express {
   app.use(
     pinoHttp({
       logger: opts.logger,
-      autoLogging: { ignore: (req) => req.url === '/healthz' },
+      // Skip health checks and Bull Board's static assets / UI polling.
+      autoLogging: {
+        ignore: (req) =>
+          req.url === '/healthz' ||
+          (req.url?.startsWith('/admin/') === true && req.method === 'GET'),
+      },
       customLogLevel: (_req, res, err) =>
         err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
     }),
@@ -39,6 +46,8 @@ export function createApp(opts: AppOptions): Express {
   const api = Router();
   for (const router of opts.apiRouters ?? []) api.use(router);
   app.use('/api', api);
+
+  for (const mount of opts.mounts ?? []) app.use(mount.path, ...mount.handlers);
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(opts.logger));

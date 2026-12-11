@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Client } from '@elastic/elasticsearch';
 import type { PrismaClient } from '@prisma/client';
 import type { TestAccount } from 'nodemailer';
 import { pino } from 'pino';
@@ -6,6 +7,7 @@ import { createApp } from '../../src/http/app.js';
 import { authRouter } from '../../src/http/routes/auth.js';
 import { campaignsRouter } from '../../src/http/routes/campaigns.js';
 import { emailsRouter } from '../../src/http/routes/emails.js';
+import { searchRouter } from '../../src/http/routes/search.js';
 import { sendersRouter } from '../../src/http/routes/senders.js';
 import type { Producers } from '../../src/queues/producers.js';
 import { createTestUser } from './db.js';
@@ -63,6 +65,8 @@ export function buildTestApp(opts: {
   producers?: Producers;
   maxPerHourPerSender?: number;
   now?: () => number;
+  /** Mounts GET /api/emails/search against this client + alias. */
+  search?: { es: Client; index: string };
 }) {
   // TEST_LOG_LEVEL=error pnpm test  → see why a request returned 500.
   const logger = pino({ level: process.env.TEST_LOG_LEVEL ?? 'silent' });
@@ -108,6 +112,7 @@ export function buildTestApp(opts: {
           ...(opts.now ? { now: opts.now } : {}),
         },
       }),
+      ...(opts.search ? [searchRouter({ prisma: opts.prisma, sessions, ...opts.search })] : []),
       emailsRouter({ prisma: opts.prisma, sessions }),
     ],
   });

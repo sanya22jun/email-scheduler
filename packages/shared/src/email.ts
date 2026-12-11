@@ -37,6 +37,22 @@ export const listEmailsQuerySchema = z
   );
 export type ListEmailsQuery = z.infer<typeof listEmailsQuerySchema>;
 
+export const SEARCH_LIMITS = { maxQueryLength: 200 } as const;
+
+/** GET /api/emails/search query. Returns the same ListEmailsResponse as the list endpoint. */
+export const searchEmailsQuerySchema = z.object({
+  q: z.string().trim().min(1, 'Type something to search').max(SEARCH_LIMITS.maxQueryLength),
+  tab: emailTabSchema,
+  cursor: z.string().max(1024).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(EMAIL_LIST_LIMITS.maxLimit)
+    .default(EMAIL_LIST_LIMITS.defaultLimit),
+});
+export type SearchEmailsQuery = z.infer<typeof searchEmailsQuerySchema>;
+
 /** One row in the Scheduled/Sent lists (also returned by search). Dates are ISO strings. */
 export const emailListItemSchema = z.object({
   id: z.string(),
