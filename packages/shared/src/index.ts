@@ -15,4 +15,7 @@ export const apiErrorBodySchema = z.object({
 export type ApiErrorBody = z.infer<typeof apiErrorBodySchema>;
 
 export * from './auth.js';
+export * from './campaign.js';
+export * from './email.js';
+export * from './recipients.js';
 export * from './sender.js';

@@ -4,7 +4,13 @@ import type { TestAccount } from 'nodemailer';
 import { pino } from 'pino';
 import { createApp } from '../../src/http/app.js';
 import { authRouter } from '../../src/http/routes/auth.js';
+import { campaignsRouter } from '../../src/http/routes/campaigns.js';
+import { emailsRouter } from '../../src/http/routes/emails.js';
 import { sendersRouter } from '../../src/http/routes/senders.js';
+import type { Producers } from '../../src/queues/producers.js';
+import { createTestUser } from './db.js';
+import { createTestSender } from './fixtures.js';
+import { recordingProducers } from './queues.js';
 import { createSecretBox } from '../../src/lib/crypto.js';
 import type { GoogleAuth, GoogleProfile } from '../../src/modules/auth/google.js';
 import { createSessionService } from '../../src/modules/auth/session.js';
@@ -54,7 +60,13 @@ export function buildTestApp(opts: {
   google?: GoogleAuth;
   createAccount?: () => Promise<TestAccount>;
   sendersPerUser?: number;
+  producers?: Producers;
+  maxPerHourPerSender?: number;
+  now?: () => number;
 }) {
+  // TEST_LOG_LEVEL=error pnpm test  → see why a request returned 500.
+  const logger = pino({ level: process.env.TEST_LOG_LEVEL ?? 'silent' });
+  const producers = opts.producers ?? recordingProducers();
   const sessions = createSessionService({
     secret: TEST_SECRET,
     ttlSeconds: 3600,
@@ -62,7 +74,7 @@ export function buildTestApp(opts: {
   });
   const secrets = createSecretBox(randomBytes(32).toString('base64'));
   const app = createApp({
-    logger: pino({ level: 'silent' }),
+    logger,
     cookieSecret: TEST_SECRET,
     jsonLimit: '1mb',
     healthProbes: {},
@@ -86,7 +98,28 @@ export function buildTestApp(opts: {
           timeoutMs: 10_000,
         },
       }),
+      campaignsRouter({
+        sessions,
+        campaigns: {
+          prisma: opts.prisma,
+          producers,
+          logger,
+          maxPerHourPerSender: opts.maxPerHourPerSender ?? 200,
+          ...(opts.now ? { now: opts.now } : {}),
+        },
+      }),
+      emailsRouter({ prisma: opts.prisma, sessions }),
     ],
   });
-  return { app, sessions, secrets };
+  return { app, sessions, secrets, producers };
+}
+
+/** A signed-in test user with one sender, plus the cookie to act as them. */
+export async function signIn(
+  prisma: PrismaClient,
+  sessions: { sign(userId: string): Promise<string> },
+) {
+  const user = await createTestUser(prisma);
+  const sender = await createTestSender(prisma, user);
+  return { user, sender, cookie: `sid=${await sessions.sign(user.id)}` };
 }

@@ -85,6 +85,14 @@ export const envSchema = z.object({
   OAUTH_STATE_TTL_SECONDS: withDefault(int(60, 3600), 600),
   PROVISION_TIMEOUT_MS: withDefault(int(1000, 300_000), 30_000),
   SMTP_POOL_MAX_CONNECTIONS: withDefault(int(1, 50), 2),
+
+  // Queue retry/backoff policy (plan §5 values as defaults).
+  SEND_BACKOFF_MS: withDefault(int(0), 30_000),
+  SLACK_NOTIFY_ATTEMPTS: withDefault(int(1, 50), 5),
+  SLACK_NOTIFY_BACKOFF_MS: withDefault(int(0), 10_000),
+  INDEX_ATTEMPTS: withDefault(int(1, 50), 8),
+  INDEX_BACKOFF_MS: withDefault(int(0), 5000),
+  INDEX_DEBOUNCE_MS: withDefault(int(0, 60_000), 1000),
 });
 
 export type Env = z.infer<typeof envSchema>;

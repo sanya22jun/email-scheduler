@@ -11,12 +11,18 @@ import { createSessionService } from './modules/auth/session.js';
 import { createEsClient } from './modules/search/esClient.js';
 import { createApp } from './http/app.js';
 import { authRouter } from './http/routes/auth.js';
+import { campaignsRouter } from './http/routes/campaigns.js';
+import { emailsRouter } from './http/routes/emails.js';
 import { sendersRouter } from './http/routes/senders.js';
+import { queueConnection } from './queues/connection.js';
+import { createProducers, queuePolicyFromEnv } from './queues/producers.js';
 
 registerFatalHandlers(logger);
 
 const secureCookies = env.NODE_ENV === 'production';
 const redis = createRedis('client', 'api');
+const queueRedis = queueConnection();
+const producers = createProducers({ connection: queueRedis, policy: queuePolicyFromEnv(env) });
 const es = createEsClient(env.ELASTICSEARCH_URL);
 const secrets = createSecretBox(env.APP_ENCRYPTION_KEY);
 const sessions = createSessionService({
@@ -59,6 +65,16 @@ const app = createApp({
         timeoutMs: env.PROVISION_TIMEOUT_MS,
       },
     }),
+    campaignsRouter({
+      sessions,
+      campaigns: {
+        prisma,
+        producers,
+        logger,
+        maxPerHourPerSender: env.MAX_EMAILS_PER_HOUR_PER_SENDER,
+      },
+    }),
+    emailsRouter({ prisma, sessions }),
   ],
 });
 
@@ -82,7 +98,8 @@ registerShutdown(logger, env.SHUTDOWN_TIMEOUT_MS, [
         server.closeIdleConnections();
       }),
   },
+  { name: 'queues', run: () => producers.close() },
   { name: 'prisma', run: () => prisma.$disconnect() },
-  { name: 'redis', run: () => redis.quit() },
+  { name: 'redis', run: () => Promise.all([redis.quit(), queueRedis.quit()]) },
   { name: 'elasticsearch', run: () => es.close() },
 ]);
