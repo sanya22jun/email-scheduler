@@ -1,0 +1,107 @@
+// Plan §4. Columns and indexes as specified; relations added so the schema validates
+// (User.campaigns / User.slack need an owning side) and so detail queries can join.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmailStatus {
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id        String            @id @default(uuid())
+  googleSub String            @unique
+  email     String
+  name      String
+  avatarUrl String?
+  createdAt DateTime          @default(now())
+  senders   Sender[]
+  campaigns Campaign[]
+  slack     SlackIntegration?
+}
+
+/// One Ethereal account, owned by a user (tenant).
+model Sender {
+  id          String     @id @default(uuid())
+  userId      String
+  label       String /// e.g. "Sender 1"
+  fromEmail   String
+  smtpHost    String
+  smtpPort    Int
+  smtpUser    String
+  smtpPassEnc String /// AES-256-GCM
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id])
+  campaigns   Campaign[]
+  emails      Email[]
+
+  @@index([userId])
+}
+
+model Campaign {
+  id             String   @id @default(uuid())
+  userId         String
+  senderId       String
+  subject        String
+  bodyHtml       String /// sanitized server-side
+  startAt        DateTime
+  delayMs        Int /// user's "delay between 2 emails"
+  hourlyLimit    Int /// user's "hourly limit" (clamped to env cap)
+  recipientCount Int
+  idempotencyKey String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+  sender         Sender   @relation(fields: [senderId], references: [id])
+  emails         Email[]
+
+  @@unique([userId, idempotencyKey])
+}
+
+model Email {
+  id          String      @id @default(uuid()) /// also the BullMQ jobId
+  campaignId  String
+  userId      String /// denormalized for list queries
+  senderId    String
+  toAddress   String
+  seq         Int /// position in campaign (ordering)
+  status      EmailStatus @default(SCHEDULED)
+  plannedAt   DateTime /// original planned time
+  scheduledAt DateTime /// current effective time (moves on deferral)
+  deferCount  Int         @default(0)
+  claimToken  String? /// set when SENDING
+  sentAt      DateTime?
+  failedAt    DateTime?
+  error       String?
+  messageId   String?
+  previewUrl  String? /// Ethereal preview link
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  campaign    Campaign    @relation(fields: [campaignId], references: [id])
+  sender      Sender      @relation(fields: [senderId], references: [id])
+
+  @@unique([campaignId, toAddress]) // no duplicate recipient in a campaign
+  @@index([userId, status, scheduledAt])
+  @@index([userId, status, sentAt])
+}
+
+model SlackIntegration {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  teamId         String
+  teamName       String
+  channelName    String
+  webhookUrlEnc  String
+  accessTokenEnc String
+  active         Boolean  @default(true)
+  connectedAt    DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+}

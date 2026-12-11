@@ -13,15 +13,33 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint .",
-    "db:migrate": "node -e \"console.log('db:migrate: not implemented yet (Phase 2)')\"",
+    "postinstall": "prisma generate --no-hints",
+    "db:generate": "prisma generate --no-hints",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
     "reindex": "node -e \"console.log('reindex: not implemented yet (Phase 10)')\"",
     "load:test": "node -e \"console.log('load:test: not implemented yet (Phase 17)')\""
   },
   "dependencies": {
-    "@app/shared": "workspace:*"
+    "@app/shared": "workspace:*",
+    "@elastic/elasticsearch": "^8.19.2",
+    "@prisma/client": "^6.19.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "ioredis": "^5.11.1",
+    "pino": "^9.14.0",
+    "pino-http": "^10.5.0",
+    "prisma": "^6.19.3",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "@types/supertest": "^6.0.3",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
