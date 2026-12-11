@@ -4,7 +4,7 @@ export const SESSION_COOKIE = 'sid';
 export const LOGIN_PATH = '/login';
 export const HOME_PATH = '/scheduled';
 
-/** Pages that need a session. Everything else (/login, /dev/ui, assets) is public. */
+/** Pages that need a session. Everything else (/login, assets) is public. */
 const APP_PREFIXES = ['/scheduled', '/sent', '/compose', '/emails'];
 
 const isAppPath = (pathname: string) =>

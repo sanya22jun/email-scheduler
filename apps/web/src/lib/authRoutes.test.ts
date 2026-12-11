@@ -16,7 +16,7 @@ describe('authRedirectFor', () => {
   });
 
   it('leaves public pages alone and does not match look-alike prefixes', () => {
-    expect(authRedirectFor('/dev/ui', false)).toBeNull();
+    expect(authRedirectFor('/favicon-check', false)).toBeNull();
     expect(authRedirectFor('/sentinel', false)).toBeNull();
     expect(authRedirectFor('/emailsx', false)).toBeNull();
   });

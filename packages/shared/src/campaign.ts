@@ -9,6 +9,8 @@ export const CAMPAIGN_LIMITS = {
   hourlyLimitMax: 10_000,
   recipientsMax: 5000,
   idempotencyKeyMaxLength: 255,
+  /** Uploaded lead list (.csv/.txt) size cap, checked in the browser before parsing. */
+  leadFileMaxBytes: 5 * 1024 * 1024,
 } as const;
 
 const utf8Bytes = (s: string) => new TextEncoder().encode(s).length;

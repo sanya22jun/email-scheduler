@@ -1,6 +1,8 @@
-import { EmptyState } from '@/components/ui';
+import type { Metadata } from 'next';
+import { ComposeForm } from '@/features/compose/ComposeForm';
 
-// TEMPORARY: the sidebar's Compose target until the form lands in Phase 15.
+export const metadata: Metadata = { title: 'Compose · Email Scheduler' };
+
 export default function ComposePage() {
-  return <EmptyState title="Compose comes in Phase 15" className="py-24" />;
+  return <ComposeForm />;
 }

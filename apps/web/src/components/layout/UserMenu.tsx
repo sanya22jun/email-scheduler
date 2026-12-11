@@ -1,19 +1,19 @@
 'use client';
 
-import { ChevronDown, Hash, LogOut } from 'lucide-react';
+import { ChevronDown, LogOut } from 'lucide-react';
 import {
   Avatar,
   Menu,
   MenuContent,
   MenuItem,
-  MenuLabel,
   MenuSeparator,
   MenuTrigger,
   Skeleton,
 } from '@/components/ui';
 import { useLogout, useMe } from '@/features/auth/useMe';
+import { SlackMenuSection } from '@/features/slack/SlackMenuSection';
 
-/** User card at the top of the sidebar; opens Slack (Phase 16) and Logout. */
+/** User card at the top of the sidebar; opens the Slack section and Logout. */
 export function UserMenu() {
   const me = useMe();
   const logout = useLogout();
@@ -49,13 +49,8 @@ export function UserMenu() {
           <ChevronDown size={16} aria-hidden className="shrink-0 text-ink-faint" />
         </button>
       </MenuTrigger>
-      <MenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)]">
-        <MenuLabel>Slack</MenuLabel>
-        {/* Wired up in Phase 16 (connect, status, test, disconnect). */}
-        <MenuItem disabled>
-          <Hash /> Connect Slack
-          <span className="ml-auto text-[11px] text-ink-faint">Soon</span>
-        </MenuItem>
+      <MenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-60">
+        <SlackMenuSection />
         <MenuSeparator />
         <MenuItem destructive disabled={logout.isPending} onSelect={() => logout.mutate()}>
           <LogOut /> Logout
