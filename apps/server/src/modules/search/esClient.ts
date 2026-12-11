@@ -24,7 +24,7 @@ export async function createIndex(es: Client, index: string, alias?: string): Pr
 }
 
 /**
- * Creates the first versioned index + alias when neither exists (worker boot, plan §8).
+ * Creates the first versioned index + alias when neither exists (on worker boot).
  * Safe to race: the first index has a fixed name, so a second creator just sees it exist.
  */
 export async function ensureIndex(es: Client, alias: string, logger: Logger): Promise<void> {

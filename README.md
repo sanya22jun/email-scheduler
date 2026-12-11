@@ -68,7 +68,7 @@ Docker.
    ```
 
    Prisma may suggest upgrading to a new major version. Don't: versions are pinned on purpose
-   (see [Changes from the original plan](#changes-from-the-original-plan)).
+   (see [Design notes](#design-notes)).
 
 5. **Run the API, worker and web app.**
 
@@ -302,9 +302,9 @@ to the next window.
 - **Slack needs an HTTPS tunnel locally,** and a quick tunnel's URL changes on every start.
 - **Times are stored in UTC** and shown in the browser's time zone.
 
-### Changes from the original plan
+### Design notes
 
-These came up during the build and are reflected in the code.
+Decisions worth knowing when reading the code.
 
 **Throttling**
 
@@ -312,10 +312,10 @@ These came up during the build and are reflected in the code.
   instead of reserving a second one, which would count it twice against the cap. Only an
   SMTP retry clears the slot.
 - "Throttled" (`deferCount`) means the slot landed in a later window than the one running
-  now. The plan compared against the first window the script looked at, which missed emails
-  queued behind an already-deferred one.
+  now. Comparing against the first window the script looked at would miss emails queued
+  behind an already-deferred one.
 - The Slack alert only covers the window running now. Windows booked in advance by a big
-  campaign don't alert until they are current and hit again. In the 12-email demo this gives
+  campaign don't alert until they are current and hit again. In the 15-email demo this gives
   exactly one message.
 
 **Reliability**
@@ -346,8 +346,8 @@ These came up during the build and are reflected in the code.
 
 **Stack**
 
-- Libraries are pinned to the plan's major versions, because newer majors had changed the
-  APIs the plan relies on.
+- Libraries are pinned to the major versions the code was written against, because newer
+  majors changed those APIs.
 - Versions in use: Express 5, Next.js 15.5 with React 19 and Tailwind 4, Tiptap 3, and
   Elasticsearch 8.19.2.
 

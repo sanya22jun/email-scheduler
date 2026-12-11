@@ -25,7 +25,7 @@ function problemsFor(source: Record<string, string | undefined>): string[] {
 }
 
 describe('parseEnv', () => {
-  it('applies the defaults from plan §3', () => {
+  it('applies the documented defaults', () => {
     const env = parseEnv(required);
     expect(env).toMatchObject({
       PORT: 4000,

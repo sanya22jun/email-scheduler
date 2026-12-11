@@ -35,7 +35,7 @@ export interface CreateCampaignResult {
 const isUniqueViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
-/** Plan §6.1, step by step. */
+/** Validates and stores a campaign with one row per email, then queues the sends. */
 export async function createCampaign(
   deps: CreateCampaignDeps,
   input: CreateCampaignInput,
@@ -87,7 +87,7 @@ export async function createCampaign(
   if (!sender) throw new AppError(404, 'SENDER_NOT_FOUND', 'Sender not found');
   const bodyHtml = sanitizeEmailHtml(request.bodyHtml);
 
-  // 4. Plan.
+  // 4. Spread the send times.
   const delayMs = request.delaySeconds * 1000;
   const requestedStart = request.startAt ? new Date(request.startAt) : undefined;
   const planned = planSchedule({

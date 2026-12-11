@@ -2,7 +2,7 @@ import type { estypes } from '@elastic/elasticsearch';
 import type { EmailStatus } from '@prisma/client';
 import { htmlToText } from '../campaigns/sanitize.js';
 
-/** bodyText keeps the first 5 KB of the campaign body's text (plan §8). */
+/** bodyText keeps the first 5 KB of the campaign body's text. */
 export const BODY_TEXT_MAX_CHARS = 5 * 1024;
 
 /**
@@ -27,7 +27,7 @@ export const INDEX_SETTINGS: estypes.IndicesIndexSettings = {
 };
 
 /**
- * Mapping from plan §8, plus `id` (sortable tiebreaker), `completedAt` (Sent-tab order) and
+ * Searchable fields, plus `id` (sortable tiebreaker), `completedAt` (Sent-tab order) and
  * `deferCount` (the Throttled filter). New fields are added to existing indices on boot
  * (ensureIndex); documents written before that gain them on the next index or `pnpm reindex`.
  */

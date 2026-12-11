@@ -74,7 +74,7 @@ export const envSchema = z.object({
   BULL_BOARD_USER: required(str()),
   BULL_BOARD_PASS: required(str().min(8, 'must be at least 8 characters')),
 
-  // Operational limits (plan §0 rule 5: no hardcoded limits).
+  // Operational limits: every server limit comes from the environment.
   HTTP_JSON_LIMIT: withDefault(
     str().regex(/^\d+(b|kb|mb)$/i, 'must look like 512kb or 1mb'),
     '1mb',
@@ -86,7 +86,7 @@ export const envSchema = z.object({
   PROVISION_TIMEOUT_MS: withDefault(int(1000, 300_000), 30_000),
   SMTP_POOL_MAX_CONNECTIONS: withDefault(int(1, 50), 2),
 
-  // Queue retry/backoff policy (plan §5 values as defaults).
+  // Queue retry/backoff policy.
   SEND_BACKOFF_MS: withDefault(int(0), 30_000),
   SLACK_NOTIFY_ATTEMPTS: withDefault(int(1, 50), 5),
   SLACK_NOTIFY_BACKOFF_MS: withDefault(int(0), 10_000),

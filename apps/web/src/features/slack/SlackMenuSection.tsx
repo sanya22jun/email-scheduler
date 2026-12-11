@@ -12,7 +12,7 @@ import {
 } from './useSlack';
 
 /**
- * The Slack part of the user menu (plan §13.2): "Connect Slack", or the connected channel with
+ * The Slack part of the user menu: "Connect Slack", or the connected channel with
  * "Send test message" and "Disconnect". A webhook Slack stopped accepting asks for a reconnect.
  */
 export function SlackMenuSection() {

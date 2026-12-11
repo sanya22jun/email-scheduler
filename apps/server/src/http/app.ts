@@ -12,7 +12,7 @@ export interface AppOptions {
   jsonLimit: string;
   healthProbes: HealthProbes;
   healthTimeoutMs: number;
-  /** Feature routers mounted under /api (added phase by phase). */
+  /** Feature routers mounted under /api. */
   apiRouters?: Router[];
   /** Other mounts outside /api, e.g. Bull Board at /admin/queues (behind basic auth). */
   mounts?: { path: string; handlers: RequestHandler[] }[];

@@ -1,5 +1,5 @@
 /**
- * Date formatting for the UI (plan §13.1), always in the viewer's local time zone.
+ * Date formatting for the UI, always in the viewer's local time zone.
  * Pure functions with an optional time zone so they're testable.
  */
 

@@ -49,7 +49,7 @@ const isField = (k: unknown): k is ComposeField => typeof k === 'string' && FIEL
 const toInt = (s: string) => (/^\s*\d+\s*$/.test(s) ? Number(s) : Number.NaN);
 
 /**
- * Client-side check that mirrors the shared zod schema (plan §13.2), plus the form's own rules:
+ * Client-side check that mirrors the shared zod schema, plus the form's own rules:
  * both number boxes are required, and a Send Later time must be in the future.
  */
 export function validateCompose(values: ComposeValues, now: Date = new Date()): ComposeValidation {

@@ -229,7 +229,7 @@ describe('performance', () => {
     expect(
       await queues.producers.queues.emailSend.getJobCountByTypes('delayed'),
     ).toBeGreaterThanOrEqual(1000);
-    // The plan's bar is < 1 s against the real server; allow slack for a cold test process.
+    // The target is < 1 s against the real server; allow slack for a cold test process.
     expect(elapsed).toBeLessThan(3000);
   });
 

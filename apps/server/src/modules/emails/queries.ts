@@ -79,7 +79,7 @@ async function snippetsFor(prisma: PrismaClient, campaignIds: string[]) {
 }
 
 /**
- * Keyset pagination (plan §12). Scheduled: scheduledAt ASC, id ASC.
+ * Keyset pagination. Scheduled: scheduledAt ASC, id ASC.
  * Sent: completion time DESC (sentAt, or failedAt for failures), id DESC.
  */
 export async function listEmails(

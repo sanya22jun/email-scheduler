@@ -22,7 +22,7 @@ export interface SendEmailDeps {
   states: StateMachine;
   transports: Pick<TransportCache, 'get'>;
   throttle: Pick<Throttle, 'reserve' | 'config'>;
-  /** Enqueue only; the send path never waits on Elasticsearch or Slack (plan §17). */
+  /** Enqueue only: the send path never waits on Elasticsearch or Slack. */
   enqueueIndexEmail: (emailId: string) => Promise<void>;
   enqueueSlack: (data: SlackNotifyJobData) => Promise<void>;
   logger: Logger;
@@ -46,7 +46,7 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 export const messageIdFor = (emailId: string) => `<${emailId}@scheduler.local>`;
 
 /**
- * email-send processor (plan §6.2). Idempotent: the Postgres row decides, BullMQ only delivers
+ * email-send processor. Idempotent: the Postgres row decides, BullMQ only delivers
  * the trigger. Throw → BullMQ retry (until attempts run out); UnrecoverableError → failed now;
  * DelayedError → moved to its reserved slot (not an attempt).
  */
@@ -90,8 +90,7 @@ export function createSendEmailProcessor(deps: SendEmailDeps) {
       throw new UnrecoverableError(DELIVERY_STATE_UNKNOWN);
     }
 
-    // --- THROTTLE (plan §7) ---------------------------------------------------------------
-    // A job keeps the slot it reserved: it never reserves twice (which would double-count
+    // Throttle. A job keeps the slot it reserved: it never reserves twice (which would double-count
     // against the caps). A fresh slot is reserved only when the job has none: on first run,
     // or after an SMTP retry cleared it.
     if (job.data.slotAt === undefined) {
@@ -129,11 +128,9 @@ export function createSendEmailProcessor(deps: SendEmailDeps) {
       throw new DelayedError();
     }
 
-    // --- CLAIM ----------------------------------------------------------------------------
     const claimToken = `${job.id}#${job.attemptsStarted}`;
     if (!(await deps.states.claim(emailId, claimToken))) return 'noop:not-claimed';
 
-    // --- SEND -----------------------------------------------------------------------------
     try {
       let info: Awaited<ReturnType<ReturnType<TransportCache['get']>['sendMail']>>;
       try {

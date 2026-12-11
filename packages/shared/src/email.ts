@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const emailStatusSchema = z.enum(['SCHEDULED', 'SENDING', 'SENT', 'FAILED']);
 export type EmailStatus = z.infer<typeof emailStatusSchema>;
 
-/** Scheduled tab = SCHEDULED + SENDING; Sent tab = SENT + FAILED (plan §4). */
+/** Scheduled tab = SCHEDULED + SENDING; Sent tab = SENT + FAILED. */
 export const emailTabSchema = z.enum(['scheduled', 'sent']);
 export type EmailTab = z.infer<typeof emailTabSchema>;
 

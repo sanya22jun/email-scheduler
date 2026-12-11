@@ -5,7 +5,7 @@ import { AppError } from '../../lib/errors.js';
 import { listItemsByIds } from '../emails/queries.js';
 import { isSearchUnavailable } from './esClient.js';
 
-/** Statuses per tab: the same split as the list endpoint (plan §4). */
+/** Statuses per tab: the same split as the list endpoint. */
 export const TAB_STATUSES: Record<SearchEmailsQuery['tab'], EmailStatus[]> = {
   scheduled: ['SCHEDULED', 'SENDING'],
   sent: ['SENT', 'FAILED'],
@@ -103,7 +103,7 @@ export function buildSearchRequest(
 }
 
 /**
- * GET /api/emails/search (plan §8). Elasticsearch picks and orders the matches; the rows
+ * GET /api/emails/search. Elasticsearch picks and orders the matches; the rows
  * themselves come from Postgres so status is never stale. A hit whose row has since moved to
  * the other tab (e.g. just sent), or no longer matches the filter, is left out of this page.
  */

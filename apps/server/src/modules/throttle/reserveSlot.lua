@@ -1,5 +1,5 @@
 --[[
-  reserveSlot: atomically reserve the exact send time for ONE email (plan §7).
+  reserveSlot: atomically reserve the exact send time for ONE email.
 
   The returned slot satisfies, all at once:
     * per-sender minimum gap      (next-free timestamp per sender)

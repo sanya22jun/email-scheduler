@@ -7,9 +7,8 @@ export interface PlanInput {
 }
 
 /**
- * Pure planner (plan §6.1 step 4): plannedAt[i] = max(startAt, now) + i * delayMs.
- * The send-time throttle (Phase 7) may push individual emails later; this is the
- * user's intended schedule.
+ * plannedAt[i] = max(startAt, now) + i * delayMs: the user's intended schedule. The
+ * send-time throttle may still push individual emails later.
  */
 export function planSchedule({ count, startAt, delayMs, now }: PlanInput): Date[] {
   if (!Number.isInteger(count) || count < 0)

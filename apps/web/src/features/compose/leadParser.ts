@@ -46,7 +46,7 @@ function* csvCells(text: string): Generator<string> {
 }
 
 /**
- * Pulls email addresses out of an uploaded lead list (plan §13.2): any column of a CSV, or any
+ * Pulls email addresses out of an uploaded lead list: any column of a CSV, or any
  * whitespace/comma/semicolon separated token of a text file. Pure, so it is unit-tested.
  */
 export function parseLeads(text: string, kind: LeadFileKind): ParsedLeads {

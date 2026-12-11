@@ -59,7 +59,7 @@ export interface RichTextEditorProps {
   describedBy?: string;
 }
 
-/** The compose body (frames 5–7): Tiptap with the toolbar from plan §13.1. */
+/** The compose body (frames 5–7): Tiptap with the formatting toolbar. */
 export function RichTextEditor({
   onChange,
   placeholder = 'Type Your Reply...',

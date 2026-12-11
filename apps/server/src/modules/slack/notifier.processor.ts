@@ -20,7 +20,7 @@ export type NotifyOutcome =
 const DEAD_WEBHOOK = new Set([403, 404, 410]);
 
 /**
- * slack-notify processor (plan §9). The integration is read at processing time, never cached,
+ * slack-notify processor. The integration is read at processing time, never cached,
  * so connecting or disconnecting takes effect on the very next message.
  *  - no integration / inactive → complete silently
  *  - 403/404/410 → mark inactive, complete (reconnecting re-activates it)

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Every API error uses this one JSON shape (plan §12):
+ * Every API error uses this one JSON shape:
  * `{ error: { code, message, details? } }`.
  */
 export const apiErrorBodySchema = z.object({

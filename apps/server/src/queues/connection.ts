@@ -2,7 +2,7 @@ import type { Redis } from 'ioredis';
 import { createRedis } from '../lib/redis.js';
 
 /**
- * Separate connections for producers and workers (plan §5):
+ * Separate connections for producers and workers:
  * - producers fail fast (API requests must not hang when Redis is down);
  * - workers use maxRetriesPerRequest: null, which BullMQ requires for blocking commands.
  */

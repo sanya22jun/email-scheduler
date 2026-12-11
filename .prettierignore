@@ -5,5 +5,3 @@ out
 coverage
 pnpm-lock.yaml
 apps/server/prisma/migrations
-plan-scheduler.md
-phase-prompts.md

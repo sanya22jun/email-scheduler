@@ -26,7 +26,7 @@ export function parseBasicAuth(header: string | undefined): { user: string; pass
   return { user: decoded.slice(0, colon), pass: decoded.slice(colon + 1) };
 }
 
-/** HTTP Basic auth with constant-time credential checks (plan: Bull Board protection). */
+/** HTTP Basic auth with constant-time credential checks (protects Bull Board). */
 export function basicAuth(opts: BasicAuthOptions): RequestHandler {
   const challenge = `Basic realm="${opts.realm}", charset="UTF-8"`;
   return (req, res, next) => {

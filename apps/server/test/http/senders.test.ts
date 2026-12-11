@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import type { TestAccount } from 'nodemailer';
 import request from 'supertest';
 import { buildTestApp, fakeEthereal } from '../support/app.js';
 import { createTestPrisma, createTestUser } from '../support/db.js';
@@ -91,5 +92,40 @@ describe('GET /api/senders', () => {
     const idsA = resA.body.senders.map((s: { id: string }) => s.id);
     const idsB = resB.body.senders.map((s: { id: string }) => s.id);
     expect(idsA.filter((id: string) => idsB.includes(id))).toEqual([]);
+  });
+});
+
+describe('sender accounts are never shared', () => {
+  // nodemailer caches createTestAccount() in memory unless ETHEREAL_CACHE is off, handing the
+  // same Ethereal account to every caller. Provisioning must refuse that rather than store it.
+  async function withAccounts(accounts: () => Promise<TestAccount>) {
+    const { app, sessions } = buildTestApp({ prisma, createAccount: accounts, sendersPerUser: 2 });
+    const user = await createTestUser(prisma);
+    const res = await request(app)
+      .get('/api/senders')
+      .set('Cookie', `sid=${await sessions.sign(user.id)}`);
+    return { res, user };
+  }
+
+  it('refuses the same account twice for one user, and stores nothing', async () => {
+    const one = await fakeEthereal(0).createAccount();
+    const { res, user } = await withAccounts(async () => one);
+    expect(res.status).toBe(503);
+    expect(await prisma.sender.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it("refuses an account that already belongs to another user's sender", async () => {
+    const first = await withAccounts(fakeEthereal(0).createAccount);
+    expect(first.res.status).toBe(200);
+    const reused = await prisma.sender.findFirstOrThrow({ where: { userId: first.user.id } });
+
+    let n = 0;
+    const second = await withAccounts(async () => {
+      const call = ++n;
+      const fresh = await fakeEthereal(0).createAccount();
+      return call === 1 ? { ...fresh, user: reused.fromEmail } : fresh;
+    });
+    expect(second.res.status).toBe(503);
+    expect(await prisma.sender.count({ where: { userId: second.user.id } })).toBe(0);
   });
 });

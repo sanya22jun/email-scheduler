@@ -23,7 +23,6 @@ const { createCampaign } = await import('../src/modules/campaigns/createCampaign
 const { createThrottle } = await import('../src/modules/throttle/reserveSlot.js');
 const { createProducers, queuePolicyFromEnv } = await import('../src/queues/producers.js');
 
-// ---- arguments -----------------------------------------------------------------------------
 // `pnpm load:test -- --count 1000` passes the `--` through; drop it so the flags still parse.
 const argv = process.argv.slice(2).filter((a, i) => !(i === 0 && a === '--'));
 const { values: args } = parseArgs({
@@ -67,7 +66,6 @@ const windowMs = int('window', args.window, 1000);
 const delaySeconds = int('delay', args.delay, 0, 3600);
 const concurrency = int('concurrency', args.concurrency, 1, 1000);
 
-// ---- helpers -------------------------------------------------------------------------------
 const tag = randomUUID().slice(0, 8);
 const prefix = `loadtest-${tag}`;
 const fmtTime = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
@@ -92,7 +90,6 @@ const check = (ok: boolean, message: string) => {
   if (!ok) failures.push(message);
 };
 
-// ---- run -----------------------------------------------------------------------------------
 const redis = createRedis('client', 'load-test');
 const producers = createProducers({ connection: redis, policy: queuePolicyFromEnv(env), prefix });
 const throttle = createThrottle(redis, {

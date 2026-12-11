@@ -1,5 +1,4 @@
-// Plan §4. Columns and indexes as specified; relations added so the schema validates
-// (User.campaigns / User.slack need an owning side) and so detail queries can join.
+// Relations on both sides so the schema validates and detail queries can join.
 
 generator client {
   provider = "prisma-client-js"

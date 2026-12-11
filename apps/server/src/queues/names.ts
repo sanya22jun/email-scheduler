@@ -1,4 +1,4 @@
-/** Queue names, job payloads and job-id helpers (plan §5). Job ids never contain ':'. */
+/** Queue names, job payloads and job-id helpers. Job ids never contain ':'. */
 
 export const QUEUE = {
   emailSend: 'email-send',
@@ -11,11 +11,11 @@ export type QueueName = (typeof QUEUE)[keyof typeof QUEUE];
 /** email-send: one job per email, jobId = email.id. */
 export interface EmailSendJobData {
   emailId: string;
-  /** Reserved send slot (epoch ms) from the throttle script (Phase 7). */
+  /** Reserved send slot (epoch ms) from the throttle script. */
   slotAt?: number;
 }
 
-/** slack-notify SENDER_LIMIT payload: everything the Slack message needs (plan §9). */
+/** slack-notify SENDER_LIMIT payload: everything the Slack message needs. */
 export interface SenderLimitPayload {
   senderId: string;
   senderEmail: string;
@@ -29,14 +29,13 @@ export interface SenderLimitPayload {
   resumeAt: string;
 }
 
-/** slack-notify (Phase 11). */
 export interface SlackNotifyJobData {
   userId: string;
   kind: 'SENDER_LIMIT' | 'TEST';
   payload: Record<string, unknown>;
 }
 
-/** search-index (Phase 10): the processor re-reads the row(s), so the payload is just ids. */
+/** search-index: the processor re-reads the row(s), so the payload is just ids. */
 export type SearchIndexJobData =
   { kind: 'EMAIL'; emailId: string } | { kind: 'CAMPAIGN'; campaignId: string };
 
@@ -46,7 +45,7 @@ export const jobIds = {
   indexCampaign: (campaignId: string) => `idx-campaign-${campaignId}`,
 };
 
-/** Job retention from plan §5 (not limits on behaviour, so plain constants). */
+/** Job retention (not limits on behaviour, so plain constants). */
 export const RETENTION = {
   sendCompleted: { age: 24 * 3600, count: 10_000 },
   sendFailed: { age: 7 * 24 * 3600 },

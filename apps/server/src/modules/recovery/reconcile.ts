@@ -8,7 +8,7 @@ import type { EmailToEnqueue } from '../../queues/producers.js';
 import type { StateMachine } from '../delivery/stateMachine.js';
 
 /**
- * Boot-time reconciliation (plan §6.4). Runs ONCE per worker start; it is not a scheduler and
+ * Boot-time reconciliation. Runs ONCE per worker start; it is not a scheduler and
  * never loops or polls. Postgres is the source of truth: every SCHEDULED email must have a
  * live job in Redis, and a SENDING email whose job is gone can only be failed safely.
  *

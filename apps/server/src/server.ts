@@ -1,4 +1,6 @@
 // Entry point: HTTP API + Bull Board.
+// First import: turns off nodemailer's test-account cache before nodemailer loads.
+import './lib/etherealNoCache.js';
 import nodemailer from 'nodemailer';
 import { env } from './config/env.js';
 import { createSecretBox } from './lib/crypto.js';

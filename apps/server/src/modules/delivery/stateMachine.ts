@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 /**
- * Email delivery state machine (plan §6.2):  SCHEDULED → SENDING → SENT | FAILED,
+ * Email delivery state machine: SCHEDULED → SENDING → SENT | FAILED,
  * with SENDING → SCHEDULED to release a claim for a retry.
  *
  * Every transition is ONE conditional UPDATE (`updateMany` = `UPDATE … WHERE …`). Postgres

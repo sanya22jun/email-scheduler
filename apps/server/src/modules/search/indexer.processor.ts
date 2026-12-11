@@ -74,7 +74,7 @@ export async function* campaignDocs(
 }
 
 /**
- * search-index processor (plan §8). Jobs carry only ids; the processor re-reads Postgres, so
+ * search-index processor. Jobs carry only ids; the processor re-reads Postgres, so
  * every run writes the latest state (last write wins, idempotent, safe to retry or repeat).
  */
 export function createIndexerProcessor(deps: IndexerDeps) {

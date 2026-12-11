@@ -56,7 +56,7 @@ const processSendEmail = createSendEmailProcessor({
 
 await prisma.$connect();
 
-// Create the search index + alias if missing (plan §8). ES being down must not stop sending:
+// Create the search index + alias if missing. ES being down must not stop sending:
 // the indexer retries this before its first write.
 try {
   await ensureIndex(es, env.ES_INDEX, logger);
@@ -148,7 +148,7 @@ registerShutdown(logger, env.SHUTDOWN_TIMEOUT_MS, [
   { name: 'elasticsearch', run: () => es.close() },
 ]);
 
-// Once per process start (plan §6.4): make Redis agree with Postgres. Not a loop, not a poller.
+// Once per process start: make Redis agree with Postgres. Not a loop, not a poller.
 try {
   await reconcile({
     prisma,

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EMAIL_MAX_LENGTH } from './recipients.js';
 
-/** API contract limits from plan §6.1 (shared so the compose form can mirror them). */
+/** API contract limits (shared so the compose form can mirror them). */
 export const CAMPAIGN_LIMITS = {
   subjectMaxLength: 300,
   bodyMaxBytes: 100 * 1024,

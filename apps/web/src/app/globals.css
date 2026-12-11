@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens (plan §13.1). Values were sampled from the Figma frames in docs/figma/.
+ * Design tokens. Values were sampled from the Figma frames in docs/figma/.
  * Most of the design uses Tailwind 4's default palette (gray-900 text, green-600 brand,
  * orange-100/700 pills). The tokens here are the semantic layer every component uses,
  * so a component never reaches for a raw palette colour.

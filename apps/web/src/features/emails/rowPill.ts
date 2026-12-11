@@ -36,7 +36,7 @@ export function rowPill(item: EmailListItem, opts: FormatOptions = {}): RowPill 
 
 export type FilterValue = EmailFilter | 'all';
 
-/** The filter menu per tab (plan §13.2). */
+/** The filter menu per tab. */
 export const TAB_FILTERS: Record<EmailTab, { value: FilterValue; label: string }[]> = {
   scheduled: [
     { value: 'all', label: 'All' },

@@ -1,7 +1,7 @@
 import sanitizeHtml from 'sanitize-html';
 
 /**
- * Server-side allowlist for campaign bodies (plan §6.1 step 3). Keeps the formatting the
+ * Server-side allowlist for campaign bodies. Keeps the formatting the
  * compose editor produces; drops scripts, iframes, event handlers and non-http(s)/mailto links.
  */
 const LENGTH = /^\d+(\.\d+)?(px|em|rem|%)$/;

@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import { SignJWT, jwtVerify } from 'jose';
 
 /**
- * Slack OAuth v2 with the `incoming-webhook` scope (plan §9).
+ * Slack OAuth v2 with the `incoming-webhook` scope.
  *
  * The user is identified on the callback by a signed `state` JWT ({ userId, nonce }), not by
  * the session cookie: the callback arrives through the HTTPS tunnel host, where the localhost

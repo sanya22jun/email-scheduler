@@ -17,7 +17,6 @@ export interface SlackRouterDeps {
   webAppUrl: string;
 }
 
-/** Slack integration endpoints (plan §9). */
 export function slackRouter(deps: SlackRouterDeps): Router {
   const router = Router();
   const auth = requireAuth(deps.sessions);

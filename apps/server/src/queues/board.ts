@@ -7,7 +7,7 @@ import type { Router } from 'express';
 export const BOARD_PATH = '/admin/queues';
 
 /**
- * Bull Board for the three queues, read-write (retry / promote / clean from the UI, plan §11).
+ * Bull Board for the three queues, read-write (retry / promote / clean from the UI).
  * The caller mounts it behind basic auth.
  */
 export function createBoardRouter(queues: readonly Queue[], basePath = BOARD_PATH): Router {

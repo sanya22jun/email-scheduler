@@ -10,5 +10,5 @@ export const emailKeys = {
   detail: (id: string) => ['emails', 'detail', id] as const,
 };
 
-/** UI polling for lists and counts (plan §13.2). Pauses while the browser tab is hidden. */
+/** UI polling for lists and counts. Pauses while the browser tab is hidden. */
 export const LIST_POLL_MS = 15_000;

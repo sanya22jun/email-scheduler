@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { emailKeys } from './queryKeys';
 import type { EmailListParams } from './useEmailList';
 
-/** How long typing must pause before a search request goes out (plan §13.2). */
+/** How long typing must pause before a search request goes out. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
 /**
